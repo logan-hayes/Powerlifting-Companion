@@ -215,8 +215,9 @@ fun Branding(modifier: Modifier = Modifier){
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(160.dp),
-        contentAlignment = Alignment.Center
+            .height(128.dp),
+        // Top-aligned so the logo sits slightly higher in its box.
+        contentAlignment = Alignment.TopCenter
     ){
         Column(
             horizontalAlignment = Alignment.CenterHorizontally
@@ -225,10 +226,10 @@ fun Branding(modifier: Modifier = Modifier){
                 painter = painterResource(R.drawable.fitness_center_24dp_1f1f1f_fill0_wght400_grad0_opsz24),
                 contentDescription = "Barbell",
                 tint = MaterialTheme.colorScheme.primary.copy(alpha = .88f),
-                modifier = Modifier.size(80.dp)
+                modifier = Modifier.size(72.dp)
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
             Text(
                 text = "Powerlifter's Companion",
@@ -271,7 +272,12 @@ fun HomeScreen(
             WeeklyExposureCard()
             Spacer(modifier = Modifier.height(24.dp))
             CurrentBlockCard()
-            Spacer(modifier = Modifier.height(40.dp))
+            // Was 40.dp; the logo sat too low once the header gained status-bar spacing.
+            Spacer(modifier = Modifier.height(8.dp))
             Branding()
+            // Room below the logo: the scroll area clips anything drawn past the
+            // end of its content, which cut off the bottoms of the cursive
+            // letters (L, P) when scrolled to the end.
+            Spacer(modifier = Modifier.height(24.dp))
         }
     }

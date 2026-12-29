@@ -14,6 +14,10 @@ import androidx.compose.ui.platform.LocalContext
 
 private val DarkColorScheme = darkColorScheme(
     primary =PrimaryRed,
+    // Without this the dark scheme falls back to Material's default dark
+    // onPrimary (a dark purple), which made text on every red button
+    // nearly unreadable.
+    onPrimary = Color.White,
     background = BackgroundGray,
     secondary = PurpleGrey80,
     tertiary = Pink80

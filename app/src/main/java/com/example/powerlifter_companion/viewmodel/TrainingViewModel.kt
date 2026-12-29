@@ -258,6 +258,10 @@ class TrainingViewModel(
 
     fun clearSelectedWorkout() {
         _selectedWorkoutId.value = null
+        // Drop any half-entered exercise values (including the sets/reps/RPE
+        // that are kept between adds) when leaving a workout.
+        _isAddingExercise.value = false
+        clearExerciseInput()
     }
 
     fun startAddingWorkout() {
@@ -325,6 +329,12 @@ class TrainingViewModel(
         }
     }
 
+    fun duplicateWorkout(workout: Workout) {
+        viewModelScope.launch {
+            trainingRepository.duplicateWorkout(workout)
+        }
+    }
+
     //Exercise Specific//
 
     fun addExerciseToWorkout(){
@@ -371,7 +381,12 @@ class TrainingViewModel(
             )
         }
 
-        clearExerciseInput()
+        // Keep sets, reps and RPE so the next exercise starts from the same
+        // scheme; they are cleared on cancel or when leaving the workout.
+        _selectedExerciseId.value = null
+        _exerciseWeight.value = null
+        _exerciseNotes.value = ""
+        _exercise1RM.value = null
         _isAddingExercise.value = false
     }
 

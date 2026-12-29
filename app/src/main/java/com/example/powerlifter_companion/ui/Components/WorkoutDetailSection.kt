@@ -1,11 +1,19 @@
 package com.example.powerlifter_companion.ui.Components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -16,6 +24,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.powerlifter_companion.entities.Exercise
 import com.example.powerlifter_companion.entities.ExerciseCategory
@@ -26,6 +36,7 @@ import com.example.powerlifter_companion.ui.BlockTableRow
 import com.example.powerlifter_companion.ui.Components.ExerciseDropdownSelector
 import com.example.powerlifter_companion.ui.theme.PrimaryRed
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WorkoutDetailSection(
     workoutName: String,
@@ -48,230 +59,362 @@ fun WorkoutDetailSection(
     onStartAddExercise: () -> Unit,
     onCancelAddExercise: () -> Unit,
     onAddExercise: () -> Unit,
-    onDeleteExercise: (Exercise) -> Unit,
-    onStartWorkout: () -> Unit,
+    onDeleteExercise: (Exercise) -> Unit
 ) {
-    var showDeleteExerciseDialog by remember { mutableStateOf(false) }
+    var exerciseToDelete by remember { mutableStateOf<Exercise?>(null) }
     var selectedCategories by remember { mutableStateOf(setOf<ExerciseCategory>()) }
     var selectedMuscleGroups by remember { mutableStateOf(setOf<MuscleGroup>()) }
 
-    Row(
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        IconButton(
-            onClick = onBackClick
-        ) {
-            Icon(
-                imageVector = Icons.Default.ArrowBack,
-                contentDescription = "",
-                tint = Color.White
-            )
-        }
-
-        Text(
-            text = "",
-            color = Color.White,
-            style = MaterialTheme.typography.bodyLarge
-        )
-    }
-
-    Spacer(modifier = Modifier.height(12.dp))
-
-    Text(
-        text = workoutName,
-        color = Color.White,
-        style = MaterialTheme.typography.headlineMedium,
-        fontWeight = FontWeight.Bold
+    // Dark, high-contrast field colours: the default focused label/border use
+    // the theme's primary (red), which disappears on the red gradient.
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedTextColor = Color.White,
+        unfocusedTextColor = Color.White,
+        focusedBorderColor = Color.White,
+        unfocusedBorderColor = Color.Gray,
+        focusedLabelColor = Color.White,
+        unfocusedLabelColor = Color.LightGray,
+        cursorColor = Color.White
     )
 
-    Spacer(modifier = Modifier.height(20.dp))
-
-    Button(
-        onClick = onStartWorkout,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = PrimaryRed,
-            contentColor = Color.White
-        )
+    // Scrolls (so long workouts are reachable) and has side padding (the
+    // parent adds none on this screen).
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp)
     ) {
-        Text("Start Workout")
-    }
+        Row(
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(
+                onClick = onBackClick
+            ) {
+                Icon(
+                    imageVector = Icons.Default.ArrowBack,
+                    contentDescription = "Back",
+                    tint = Color.White
+                )
+            }
+        }
 
-    Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
-    BlockTableHeader()
-
-    Spacer(modifier = Modifier.height(8.dp))
-
-    exercises.forEach { exercise ->
-        BlockTableRow(
-            exercise = exerciseDefinitions
-                .firstOrNull { it.exerciseDefinitionID == exercise.exerciseDefinition }
-                ?.name ?: "Unknown",
-            sets = exercise.sets?.toString() ?: "",
-            reps = exercise.reps.toString(),
-            weight = exercise.weight?.toString() ?: "",
-            rpe = exercise.rpe?.toString() ?: "",
-            notes = exercise.notes ?: ""
+        Text(
+            text = workoutName,
+            color = Color.White,
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold
         )
-    }
 
-    Spacer(modifier = Modifier.height(20.dp))
+        Text(
+            text = "Edit workout",
+            color = Color.White.copy(alpha = 0.7f),
+            style = MaterialTheme.typography.bodyMedium
+        )
 
-    if (!isAddingExercise) {
-        Button(
+        Spacer(modifier = Modifier.height(20.dp))
+
+        // Outlined (not red) so it stands out from the red gradient.
+        OutlinedButton(
             onClick = onStartAddExercise,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = PrimaryRed,
-                contentColor = Color.White
-            )
+            border = BorderStroke(1.dp, Color.White),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
         ) {
             Text("+ Add Exercise")
         }
 
-        if (exercises.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
-            Button(
-                onClick = { showDeleteExerciseDialog = true },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color.DarkGray,
-                    contentColor = Color.White
-                )
-            ) {
-                Text("Delete Exercise")
+        // The trash column is 48.dp wide; the header gets a matching spacer so
+        // the columns stay lined up.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(modifier = Modifier.weight(1f)) { BlockTableHeader() }
+            Spacer(modifier = Modifier.width(48.dp))
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        if (exercises.isEmpty()) {
+            Text(
+                text = "No exercises yet. Tap + Add Exercise.",
+                color = Color.White.copy(alpha = 0.7f),
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
+
+        exercises.forEach { exercise ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(modifier = Modifier.weight(1f)) {
+                    BlockTableRow(
+                        exercise = exerciseDefinitions
+                            .firstOrNull { it.exerciseDefinitionID == exercise.exerciseDefinition }
+                            ?.name ?: "Unknown",
+                        sets = exercise.sets?.toString() ?: "",
+                        reps = exercise.reps.toString(),
+                        weight = exercise.weight?.toString() ?: "",
+                        rpe = exercise.rpe?.toString() ?: "",
+                        notes = exercise.notes ?: ""
+                    )
+                }
+                IconButton(onClick = { exerciseToDelete = exercise }) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = "Delete exercise",
+                        tint = Color.White
+                    )
+                }
             }
         }
+
+        Spacer(modifier = Modifier.height(24.dp))
     }
 
     if (isAddingExercise) {
-        Text(
-            text = "Add Exercise to $workoutName",
-            color = Color.White,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        ExerciseDropdownSelector(
-            exerciseDefinitions = exerciseDefinitions,
-            selectedExerciseId = selectedExerciseId,
-            selectedCategories = selectedCategories,
-            selectedMuscleGroups = selectedMuscleGroups,
-            onCategoriesChange = { selectedCategories = it },
-            onMuscleGroupsChange = { selectedMuscleGroups = it },
-            onExerciseSelected = onExerciseSelected
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        OutlinedTextField(
-            value = sets?.toString() ?: "",
-            onValueChange = { onSetsChange(it.toIntOrNull()) },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Sets") },
-            singleLine = true
-        )
-
-        OutlinedTextField(
-            value = reps?.toString() ?: "",
-            onValueChange = { onRepsChange(it.toIntOrNull()) },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Reps") },
-            singleLine = true
-        )
-
-        OutlinedTextField(
-            value = weight?.toString() ?: "",
-            onValueChange = { onWeightChange(it.toIntOrNull()) },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Weight") },
-            singleLine = true
-        )
-
-        OutlinedTextField(
-            value = rpe?.toString() ?: "",
-            onValueChange = { onRpeChange(it.toFloatOrNull()) },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("RPE") },
-            singleLine = true
-        )
-
-        OutlinedTextField(
-            value = notes,
-            onValueChange = onNotesChange,
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Notes") }
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Button(
-            onClick = onAddExercise,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = PrimaryRed,
-                contentColor = Color.White
-            )
+        ModalBottomSheet(
+            onDismissRequest = onCancelAddExercise,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = Color(0xFF1E1E1E)
         ) {
-            Text("Save Exercise")
-        }
+            // navigationBarsPadding + imePadding sit outside the scroll area so
+            // the keyboard shrinks the visible form instead of covering it.
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 16.dp)
+            ) {
+                Text(
+                    text = "Add Exercise to $workoutName",
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
 
-        Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
-        Button(
-            onClick = onCancelAddExercise,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color.DarkGray,
-                contentColor = Color.White
-            )
-        ) {
-            Text("Cancel")
-        }
-    }
+                ExerciseDropdownSelector(
+                    exerciseDefinitions = exerciseDefinitions,
+                    selectedExerciseId = selectedExerciseId,
+                    selectedCategories = selectedCategories,
+                    selectedMuscleGroups = selectedMuscleGroups,
+                    onCategoriesChange = { selectedCategories = it },
+                    onMuscleGroupsChange = { selectedMuscleGroups = it },
+                    onExerciseSelected = onExerciseSelected
+                )
 
-    if (showDeleteExerciseDialog) {
-        AlertDialog(
-            onDismissRequest = { showDeleteExerciseDialog = false },
-            title = { Text("Delete Exercise") },
-            text = {
-                Column {
-                    exercises.forEach { exercise ->
-                        val exerciseName = exerciseDefinitions
-                            .firstOrNull { it.exerciseDefinitionID == exercise.exerciseDefinition }
-                            ?.name ?: "Unknown"
+                Spacer(modifier = Modifier.height(8.dp))
 
-                        Button(
-                            onClick = {
-                                onDeleteExercise(exercise)
-                                showDeleteExerciseDialog = false
+                // Tap + / - or type; the typed field accepts digits only, so
+                // negative or garbage values can't be entered.
+                NumberStepper(
+                    label = "Sets",
+                    value = sets,
+                    onValueChange = onSetsChange,
+                    step = 1,
+                    min = 1,
+                    startValue = 3,
+                    fieldColors = fieldColors
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                NumberStepper(
+                    label = "Reps",
+                    value = reps,
+                    onValueChange = onRepsChange,
+                    step = 1,
+                    min = 1,
+                    startValue = 5,
+                    fieldColors = fieldColors
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                NumberStepper(
+                    label = "Weight",
+                    value = weight,
+                    onValueChange = onWeightChange,
+                    step = 5,
+                    min = 0,
+                    startValue = 45,
+                    fieldColors = fieldColors
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // RPE is picked from chips: a typed Float field re-formatted every
+                // keystroke ("8" became "8.0"), so values like 7.5 or 10 could
+                // not be entered. Tap a selected chip again to clear it.
+                Text(
+                    text = "RPE",
+                    color = Color.White,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(6f, 6.5f, 7f, 7.5f, 8f, 8.5f, 9f, 9.5f, 10f).forEach { value ->
+                        FilterChip(
+                            selected = rpe == value,
+                            onClick = { onRpeChange(if (rpe == value) null else value) },
+                            label = {
+                                Text(
+                                    if (value % 1f == 0f) value.toInt().toString()
+                                    else value.toString()
+                                )
                             },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(exerciseName)
-                        }
-
-                        Spacer(modifier = Modifier.height(6.dp))
+                            colors = FilterChipDefaults.filterChipColors(
+                                labelColor = Color.White,
+                                selectedContainerColor = PrimaryRed,
+                                selectedLabelColor = Color.White
+                            )
+                        )
                     }
                 }
-            },
-            confirmButton = {},
-            dismissButton = {
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = onNotesChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Notes") },
+                    colors = fieldColors
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
                 Button(
-                    onClick = { showDeleteExerciseDialog = false }
+                    onClick = onAddExercise,
+                    enabled = selectedExerciseId != null && (sets ?: 0) > 0 && (reps ?: 0) > 0,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = PrimaryRed,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text("Save Exercise")
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Button(
+                    onClick = onCancelAddExercise,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.DarkGray,
+                        contentColor = Color.White
+                    )
                 ) {
                     Text("Cancel")
                 }
             }
+        }
+    }
+
+    exerciseToDelete?.let { exercise ->
+        val exerciseName = exerciseDefinitions
+            .firstOrNull { it.exerciseDefinitionID == exercise.exerciseDefinition }
+            ?.name ?: "this exercise"
+
+        AlertDialog(
+            onDismissRequest = { exerciseToDelete = null },
+            title = { Text("Delete Exercise?") },
+            text = { Text("Remove $exerciseName from $workoutName?") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDeleteExercise(exercise)
+                        exerciseToDelete = null
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = PrimaryRed,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                Button(onClick = { exerciseToDelete = null }) {
+                    Text("Cancel")
+                }
+            }
         )
+    }
+}
+
+/**
+ * "-" / typed value / "+" control. Pressing "+" on an empty field starts at
+ * [startValue]; "-" never goes below [min].
+ */
+@Composable
+private fun NumberStepper(
+    label: String,
+    value: Int?,
+    onValueChange: (Int?) -> Unit,
+    step: Int,
+    min: Int,
+    startValue: Int,
+    fieldColors: TextFieldColors
+) {
+    Column {
+        Text(
+            text = label,
+            color = Color.White,
+            style = MaterialTheme.typography.bodyMedium
+        )
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilledIconButton(
+                onClick = {
+                    onValueChange(if (value == null) null else (value - step).coerceAtLeast(min))
+                },
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = Color.DarkGray,
+                    contentColor = Color.White
+                )
+            ) {
+                Icon(Icons.Default.Remove, contentDescription = "Decrease $label")
+            }
+
+            OutlinedTextField(
+                value = value?.toString() ?: "",
+                onValueChange = { onValueChange(it.filter(Char::isDigit).toIntOrNull()) },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                textStyle = LocalTextStyle.current.copy(textAlign = TextAlign.Center),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                colors = fieldColors
+            )
+
+            FilledIconButton(
+                onClick = { onValueChange(if (value == null) startValue else value + step) },
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = Color.DarkGray,
+                    contentColor = Color.White
+                )
+            ) {
+                Icon(Icons.Default.Add, contentDescription = "Increase $label")
+            }
+        }
     }
 }

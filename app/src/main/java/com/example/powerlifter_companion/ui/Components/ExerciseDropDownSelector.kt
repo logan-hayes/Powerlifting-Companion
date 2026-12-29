@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material3.DropdownMenuItem
@@ -27,6 +29,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.example.powerlifter_companion.entities.ExerciseDefinition
 import com.example.powerlifter_companion.ui.theme.PrimaryRed
+
+// "COMPETITION_VARIATION" -> "Competition Variation"
+private fun String.prettyEnumName(): String =
+    lowercase().split('_').joinToString(" ") { word ->
+        word.replaceFirstChar { it.uppercase() }
+    }
 
 @Composable
 fun ExerciseDropdownSelector(
@@ -72,7 +80,8 @@ fun ExerciseDropdownSelector(
 
                 DropdownMenu(
                     expanded = filterExpanded,
-                    onDismissRequest = { filterExpanded = false }
+                    onDismissRequest = { filterExpanded = false },
+                    modifier = Modifier.heightIn(max = 360.dp)
                 ) {
                     DropdownMenuItem(
                         text = { Text("Clear Filters") },
@@ -87,9 +96,9 @@ fun ExerciseDropdownSelector(
                             text = {
                                 Text(
                                     if (category in selectedCategories)
-                                        "✓ Type: ${category.name}"
+                                        "✓ Type: ${category.name.prettyEnumName()}"
                                     else
-                                        "Type: ${category.name}"
+                                        "Type: ${category.name.prettyEnumName()}"
                                 )
                             },
                             onClick = {
@@ -109,9 +118,9 @@ fun ExerciseDropdownSelector(
                             text = {
                                 Text(
                                     if (muscleGroup in selectedMuscleGroups)
-                                        "✓ Muscle: ${muscleGroup.name}"
+                                        "✓ Muscle: ${muscleGroup.name.prettyEnumName()}"
                                     else
-                                        "Muscle: ${muscleGroup.name}"
+                                        "Muscle: ${muscleGroup.name.prettyEnumName()}"
                                 )
                             },
                             onClick = {
@@ -142,7 +151,8 @@ fun ExerciseDropdownSelector(
 
         DropdownMenu(
             expanded = expanded,
-            onDismissRequest = { expanded = false }
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.heightIn(max = 360.dp)
         ) {
             filteredExercises.forEach { exercise ->
                 DropdownMenuItem(

@@ -10,6 +10,7 @@ import com.example.powerlifter_companion.entities.TrainingBlocks
 import com.example.powerlifter_companion.entities.TrainingWeek
 import com.example.powerlifter_companion.entities.Users
 import com.example.powerlifter_companion.entities.Workout
+import kotlinx.coroutines.flow.first
 
 // Input shape for completing a workout: one entry per exercise, carrying
 // what the user actually did (or that they skipped it). Kept in the data
@@ -93,6 +94,27 @@ class TrainingRepository(
 
     suspend fun createWorkoutInWeek(workout: Workout) =
         workoutDao.insertWorkout(workout)
+
+    // Copies a workout and all of its exercises into the same week, appended
+    // after the last existing workout day.
+    suspend fun duplicateWorkout(workout: Workout) {
+        val exercises = exerciseDao.getAllExercisesInWorkout(workout.workoutId).first()
+        val workoutsInWeek = workoutDao.getAllWorkoutsInTrainingWeek(workout.trainingWeekId).first()
+
+        val newWorkoutId = workoutDao.insertWorkout(
+            workout.copy(
+                workoutId = 0L,
+                workoutName = "${workout.workoutName} (copy)",
+                dayNumber = (workoutsInWeek.maxOfOrNull { it.dayNumber } ?: 0) + 1
+            )
+        )
+
+        exercises.forEach { exercise ->
+            exerciseDao.insertExercise(
+                exercise.copy(exerciseID = 0, workoutId = newWorkoutId)
+            )
+        }
+    }
 
     // Exercise Specific
     suspend fun addExerciseToWorkout(exercise: Exercise) =

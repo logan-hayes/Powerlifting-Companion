@@ -70,7 +70,9 @@ fun BlockOverviewScreen(
     overview: List<TrainingViewModel.WeekWithWorkouts>,
     exerciseDefinitions: List<ExerciseDefinition>,
     onBackClick: () -> Unit,
-    onWorkoutClick: (Workout) -> Unit,
+    onStartWorkout: (Workout) -> Unit,
+    onEditWorkout: (Workout) -> Unit,
+    onDuplicateWorkout: (Workout) -> Unit,
     onAddWorkoutClick: (weekId: Long, currentWorkoutCount: Int) -> Unit,
     onDeleteWorkout: (Workout) -> Unit
 ) {
@@ -136,7 +138,9 @@ fun BlockOverviewScreen(
                 WeekSection(
                     weekWithWorkouts = weekWithWorkouts,
                     exerciseDefinitions = exerciseDefinitions,
-                    onWorkoutClick = onWorkoutClick,
+                    onStartWorkout = onStartWorkout,
+                    onEditWorkout = onEditWorkout,
+                    onDuplicateWorkout = onDuplicateWorkout,
                     onAddWorkoutClick = {
                         onAddWorkoutClick(weekWithWorkouts.week.trainingWeekId, weekWithWorkouts.workouts.size)
                     },
@@ -168,7 +172,9 @@ private fun WeekChip(label: String, onClick: () -> Unit) {
 private fun WeekSection(
     weekWithWorkouts: TrainingViewModel.WeekWithWorkouts,
     exerciseDefinitions: List<ExerciseDefinition>,
-    onWorkoutClick: (Workout) -> Unit,
+    onStartWorkout: (Workout) -> Unit,
+    onEditWorkout: (Workout) -> Unit,
+    onDuplicateWorkout: (Workout) -> Unit,
     onAddWorkoutClick: () -> Unit,
     onDeleteWorkout: (Workout) -> Unit
 ) {
@@ -207,7 +213,9 @@ private fun WeekSection(
                 WorkoutTableCard(
                     workoutWithExercises = workoutWithExercises,
                     exerciseDefinitions = exerciseDefinitions,
-                    onClick = { onWorkoutClick(workoutWithExercises.workout) },
+                    onStartClick = { onStartWorkout(workoutWithExercises.workout) },
+                    onEditClick = { onEditWorkout(workoutWithExercises.workout) },
+                    onDuplicateClick = { onDuplicateWorkout(workoutWithExercises.workout) },
                     onDeleteClick = { onDeleteWorkout(workoutWithExercises.workout) }
                 )
                 Spacer(modifier = Modifier.height(10.dp))
@@ -220,7 +228,9 @@ private fun WeekSection(
 private fun WorkoutTableCard(
     workoutWithExercises: TrainingViewModel.WorkoutWithExercises,
     exerciseDefinitions: List<ExerciseDefinition>,
-    onClick: () -> Unit,
+    onStartClick: () -> Unit,
+    onEditClick: () -> Unit,
+    onDuplicateClick: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
@@ -247,7 +257,6 @@ private fun WorkoutTableCard(
                 )
         )
         Card(
-            onClick = onClick,
             modifier = Modifier.weight(1f),
             shape = RoundedCornerShape(
                 topStart = 0.dp,
@@ -298,6 +307,20 @@ private fun WorkoutTableCard(
                             onDismissRequest = { menuExpanded = false }
                         ) {
                             DropdownMenuItem(
+                                text = { Text("Edit Workout") },
+                                onClick = {
+                                    menuExpanded = false
+                                    onEditClick()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Duplicate Workout") },
+                                onClick = {
+                                    menuExpanded = false
+                                    onDuplicateClick()
+                                }
+                            )
+                            DropdownMenuItem(
                                 text = { Text("Delete Workout") },
                                 onClick = {
                                     menuExpanded = false
@@ -324,6 +347,21 @@ private fun WorkoutTableCard(
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                         style = MaterialTheme.typography.bodySmall
                     )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Button(
+                    onClick = onStartClick,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (postWorkout == null) PrimaryRed
+                        else Color.White.copy(alpha = 0.12f),
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text(if (postWorkout == null) "Start Workout" else "View Workout")
                 }
             }
         }

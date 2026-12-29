@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.Flow
 interface WorkoutDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertWorkout(workout: Workout)
+    suspend fun insertWorkout(workout: Workout): Long
 
     @Update
     suspend fun updateWorkout(workout: Workout)

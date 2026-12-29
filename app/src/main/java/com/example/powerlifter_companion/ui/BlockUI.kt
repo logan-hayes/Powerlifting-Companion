@@ -55,6 +55,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.TextButton
 
 @Composable
 fun blockUi(
@@ -133,7 +134,12 @@ fun blockUi(
                         overview = blockOverview,
                         exerciseDefinitions = exerciseDefinitions,
                         onBackClick = { trainingViewModel.clearSelectedBlock() },
-                        onWorkoutClick = { trainingViewModel.selectWorkout(it.workoutId) },
+                        onStartWorkout = {
+                            trainingViewModel.selectWorkout(it.workoutId)
+                            isViewingCurrentWorkout = true
+                        },
+                        onEditWorkout = { trainingViewModel.selectWorkout(it.workoutId) },
+                        onDuplicateWorkout = { trainingViewModel.duplicateWorkout(it) },
                         onAddWorkoutClick = { weekId, currentWorkoutCount ->
                             trainingViewModel.selectTrainingWeek(weekId)
                             trainingViewModel.selectWorkoutNumberInWeek(currentWorkoutCount + 1)
@@ -149,12 +155,16 @@ fun blockUi(
                         exercises = exercises,
                         exerciseDefinitions = exerciseDefinitions,
                         existingPostWorkout = postWorkoutForSelectedWorkout,
-                        onBackClick = { isViewingCurrentWorkout = false },
+                        onBackClick = {
+                            isViewingCurrentWorkout = false
+                            trainingViewModel.clearSelectedWorkout()
+                        },
                         onCompleteWorkout = { logs, overallStatus ->
                             selectedWorkout?.let { workout ->
                                 trainingViewModel.completeWorkout(workout.workoutId, logs, overallStatus)
                             }
                             isViewingCurrentWorkout = false
+                            trainingViewModel.clearSelectedWorkout()
                         }
                     )
                 } else {
@@ -179,10 +189,7 @@ fun blockUi(
                         onStartAddExercise = { trainingViewModel.startAddingExercise() },
                         onCancelAddExercise = { trainingViewModel.cancelAddingExercise() },
                         onAddExercise = { trainingViewModel.addExerciseToWorkout() },
-                        onDeleteExercise = { trainingViewModel.deleteExercise(it) },
-                        onStartWorkout = {
-                            isViewingCurrentWorkout = true
-                        }
+                        onDeleteExercise = { trainingViewModel.deleteExercise(it) }
                     )
                 }
             }
@@ -267,6 +274,10 @@ fun BlockListSection(
     onCreateBlock: () -> Unit,
     onBlockSelected: (Long) -> Unit
 ) {
+    // The create form stays hidden until the user asks for it, so the block
+    // name field can't be mistaken for a search box.
+    var isCreatingBlock by remember { mutableStateOf(false) }
+
     Text(
         text = "Select a block or create a new one",
         style = MaterialTheme.typography.bodyMedium,
@@ -275,52 +286,73 @@ fun BlockListSection(
 
     Spacer(modifier = Modifier.height(16.dp))
 
-    OutlinedTextField(
-        value = blockName,
-        onValueChange = onBlockNameChange,
-        modifier = Modifier.fillMaxWidth(),
-        label = { Text("Block name") },
-        singleLine = true
-    )
+    if (isCreatingBlock) {
+        OutlinedTextField(
+            value = blockName,
+            onValueChange = onBlockNameChange,
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("New block name") },
+            singleLine = true
+        )
 
-    Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
-    Text(
-        text = "Block Length",
-        color = Color.White,
-        fontWeight = FontWeight.SemiBold
-    )
+        Text(
+            text = "Block Length",
+            color = Color.White,
+            fontWeight = FontWeight.SemiBold
+        )
 
-    Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        listOf(4, 6, 8, 12).forEach { weeks ->
-            Button(
-                onClick = { onBlockLengthChange(weeks) },
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor =
-                        if (blockLength == weeks) PrimaryRed
-                        else Color.DarkGray
-                )
-            ) {
-                Text("$weeks")
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf(4, 6, 8, 12).forEach { weeks ->
+                Button(
+                    onClick = { onBlockLengthChange(weeks) },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor =
+                            if (blockLength == weeks) PrimaryRed
+                            else Color.DarkGray
+                    )
+                ) {
+                    Text("$weeks")
+                }
             }
         }
-    }
 
-    Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
-    Button(
-        onClick = onCreateBlock,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp)
-    ) {
-        Text("Create Training Block")
+        Button(
+            onClick = {
+                onCreateBlock()
+                isCreatingBlock = false
+            },
+            enabled = blockName.isNotBlank() && blockLength != null,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Text("Create")
+        }
+
+        TextButton(
+            onClick = { isCreatingBlock = false },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Cancel", color = Color.White)
+        }
+    } else {
+        Button(
+            onClick = { isCreatingBlock = true },
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Text("New Training Block")
+        }
     }
 
     Spacer(modifier = Modifier.height(20.dp))
