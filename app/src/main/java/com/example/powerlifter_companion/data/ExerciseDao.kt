@@ -3,6 +3,7 @@ package com.example.powerlifter_companion.data
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Update
 import com.example.powerlifter_companion.entities.Exercise
 import kotlinx.coroutines.flow.Flow
 
@@ -17,6 +18,9 @@ interface ExerciseDao {
 
     @Insert
     suspend fun insertExercise(exercise: Exercise)
+
+    @Update
+    suspend fun updateExercise(exercise: Exercise)
 
     @Query("UPDATE exercise SET deleted_at = :now, updated_at = :now WHERE exerciseID = :exerciseId")
     suspend fun markDeleted(exerciseId: String, now: Long)

@@ -66,11 +66,22 @@ internal data class ExerciseEntryState(
     val loggedWeightKg: Float? = null
 )
 
-/** Turns a saved log back into the form it came from, so it can be edited. */
-internal fun ExerciseLog.toEntryState(unit: WeightUnit): ExerciseEntryState =
-    if (status == ExerciseLogStatus.MODIFIED) {
+/**
+ * Turns a saved log back into the form it came from, so it can be edited.
+ *
+ * If the plan was changed after an "As Planned" log, the log opens as Modified
+ * with the numbers that were really done. Leaving it on As Planned would
+ * silently replace them with the new plan.
+ */
+internal fun ExerciseLog.toEntryState(planned: Exercise, unit: WeightUnit): ExerciseEntryState {
+    val matchesPlan = actualSets == planned.sets && actualReps == planned.reps &&
+        actualWeight == planned.weight && actualRpe == planned.rpe
+
+    return if (status == ExerciseLogStatus.MODIFIED ||
+        (status == ExerciseLogStatus.COMPLETED_AS_PLANNED && !matchesPlan)
+    ) {
         ExerciseEntryState(
-            status = status,
+            status = ExerciseLogStatus.MODIFIED,
             actualSets = actualSets?.toString() ?: "",
             actualReps = actualReps?.toString() ?: "",
             actualWeight = actualWeight?.let(unit::format) ?: "",
@@ -80,6 +91,7 @@ internal fun ExerciseLog.toEntryState(unit: WeightUnit): ExerciseEntryState =
     } else {
         ExerciseEntryState(status = status)
     }
+}
 
 /**
  * What gets saved for one exercise. A field left blank on a modified exercise
@@ -186,7 +198,9 @@ fun CurrentWorkoutScreen(
                     // Start from what was logged; otherwise saving would reset
                     // every untouched exercise to As Planned.
                     existingLog.exerciseLogs.forEach { log ->
-                        entryStates[log.exerciseId] = log.toEntryState(unit)
+                        exercises.firstOrNull { it.exerciseID == log.exerciseId }?.let { planned ->
+                            entryStates[log.exerciseId] = log.toEntryState(planned, unit)
+                        }
                     }
                     workoutLevelStatus =
                         if (existingLog.postWorkout.completedAsPlanned) ExerciseLogStatus.COMPLETED_AS_PLANNED

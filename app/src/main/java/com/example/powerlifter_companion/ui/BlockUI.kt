@@ -1,5 +1,6 @@
 package com.example.powerlifter_companion.ui
 
+import com.example.powerlifter_companion.ui.Components.EditNameDialog
 import com.example.powerlifter_companion.ui.Components.WorkoutDetailSection
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ButtonDefaults
@@ -86,6 +87,7 @@ fun blockUi(
     val selectedWorkout by trainingViewModel.selectedWorkout.collectAsState()
     var isViewingCurrentWorkout by remember { mutableStateOf(false) }
     val isAddingExercise by trainingViewModel.isAddingExercise.collectAsState()
+    val editingExercise by trainingViewModel.editingExercise.collectAsState()
     val gradient = Brush.verticalGradient(
         colors = listOf(BackgroundGray, PrimaryRed)
     )
@@ -109,6 +111,7 @@ fun blockUi(
                 onBlockLengthChange = { trainingViewModel.updateBlockLength(it) },
                 onCreateBlock = { trainingViewModel.createBlock() },
                 onBlockSelected = { trainingViewModel.selectTrainingBlock(it) },
+                onRenameBlock = { id, name -> trainingViewModel.renameTrainingBlock(id, name) },
                 onDeleteBlock = { trainingViewModel.deleteTrainingBlock(it) }
             )
         } else {
@@ -136,6 +139,9 @@ fun blockUi(
                             isViewingCurrentWorkout = true
                         },
                         onEditWorkout = { trainingViewModel.selectWorkout(it.workoutId) },
+                        onEditWorkoutDetails = { workout, name, notes ->
+                            trainingViewModel.editWorkout(workout, name, notes)
+                        },
                         onDuplicateWorkout = { trainingViewModel.duplicateWorkout(it) },
                         onCopyWeek = { source, target -> trainingViewModel.copyWeek(source, target) },
                         onCopyWeekToEmptyWeeks = { trainingViewModel.copyWeekToEmptyWeeks(it) },
@@ -181,6 +187,7 @@ fun blockUi(
                         rpe = rpe,
                         notes = exerciseNotes.orEmpty(),
                         isAddingExercise = isAddingExercise,
+                        isEditingExercise = editingExercise != null,
                         onBackClick = { trainingViewModel.clearSelectedWorkout() },
                         onExerciseSelected = { trainingViewModel.selectExercise(it) },
                         onSetsChange = { trainingViewModel.updateSets(it) },
@@ -190,7 +197,8 @@ fun blockUi(
                         onNotesChange = { trainingViewModel.updateNotes(it) },
                         onStartAddExercise = { trainingViewModel.startAddingExercise() },
                         onCancelAddExercise = { trainingViewModel.cancelAddingExercise() },
-                        onAddExercise = { trainingViewModel.addExerciseToWorkout() },
+                        onSaveExercise = { trainingViewModel.saveExercise() },
+                        onEditExercise = { trainingViewModel.startEditingExercise(it) },
                         onMoveExercise = { exercise, up -> trainingViewModel.moveExercise(exercise, up) },
                         onDuplicateExercise = { trainingViewModel.duplicateExercise(it) },
                         onDeleteExercise = { trainingViewModel.deleteExercise(it) }
@@ -277,11 +285,13 @@ fun BlockListSection(
     onBlockLengthChange: (Int) -> Unit,
     onCreateBlock: () -> Unit,
     onBlockSelected: (String) -> Unit,
+    onRenameBlock: (blockId: String, name: String) -> Unit,
     onDeleteBlock: (String) -> Unit
 ) {
     // The create form stays hidden until the user asks for it, so the block
     // name field can't be mistaken for a search box.
     var isCreatingBlock by remember { mutableStateOf(false) }
+    var blockToRename by remember { mutableStateOf<TrainingBlocks?>(null) }
     var blockToDelete by remember { mutableStateOf<TrainingBlocks?>(null) }
 
     Text(
@@ -369,7 +379,17 @@ fun BlockListSection(
             lengthWeeks = "${block.weekLength} weeks",
             startDate = block.startDate.toString(),
             onClick = { onBlockSelected(block.blockId) },
+            onRenameClick = { blockToRename = block },
             onDeleteClick = { blockToDelete = block }
+        )
+    }
+
+    blockToRename?.let { block ->
+        EditNameDialog(
+            title = "Rename Block",
+            initialName = block.blockName,
+            onDismiss = { blockToRename = null },
+            onSave = { name, _ -> onRenameBlock(block.blockId, name) }
         )
     }
 
@@ -520,6 +540,7 @@ fun BlockCard(
     lengthWeeks: String,
     startDate: String,
     onClick: () -> Unit,
+    onRenameClick: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
@@ -580,6 +601,13 @@ fun BlockCard(
                         expanded = menuExpanded,
                         onDismissRequest = { menuExpanded = false }
                     ) {
+                        DropdownMenuItem(
+                            text = { Text("Rename Block") },
+                            onClick = {
+                                menuExpanded = false
+                                onRenameClick()
+                            }
+                        )
                         DropdownMenuItem(
                             text = { Text("Delete Block") },
                             onClick = {

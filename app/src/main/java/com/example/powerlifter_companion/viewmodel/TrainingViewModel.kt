@@ -91,6 +91,10 @@ class TrainingViewModel(
     private val _isAddingExercise = MutableStateFlow(false)
     val isAddingExercise: StateFlow<Boolean> = _isAddingExercise
 
+    // The exercise being changed, or null when the form is adding a new one.
+    private val _editingExercise = MutableStateFlow<Exercise?>(null)
+    val editingExercise: StateFlow<Exercise?> = _editingExercise
+
     val exercisesInWorkout =
         _selectedWorkoutId
             .filterNotNull()
@@ -205,6 +209,12 @@ class TrainingViewModel(
         _blockLength.value = length
     }
 
+    fun renameTrainingBlock(blockId: String, name: String) {
+        viewModelScope.launch {
+            trainingRepository.renameTrainingBlock(blockId, name)
+        }
+    }
+
     fun deleteTrainingBlock(blockId: String) {
         viewModelScope.launch {
             trainingRepository.deleteTrainingBlock(blockId)
@@ -305,6 +315,12 @@ class TrainingViewModel(
         _workoutNotes.value = notes
     }
 
+    fun editWorkout(workout: Workout, name: String, notes: String) {
+        viewModelScope.launch {
+            trainingRepository.editWorkout(workout.workoutId, name, notes)
+        }
+    }
+
     fun deleteWorkout(workout: Workout){
         viewModelScope.launch {
             trainingRepository.deleteWorkout(workout)
@@ -331,7 +347,9 @@ class TrainingViewModel(
 
     //Exercise Specific//
 
-    fun addExerciseToWorkout(){
+    // Saves the exercise form: updates the exercise being edited, or adds a new one.
+    fun saveExercise(){
+        val editing = _editingExercise.value
         val workoutId = _selectedWorkoutId.value
         val exerciseId = _selectedExerciseId.value
         val sets = _exerciseSets.value
@@ -359,6 +377,24 @@ class TrainingViewModel(
             _errorMessage.value = "Invalid rep range"
             return
         }
+
+        if (editing != null) {
+            viewModelScope.launch {
+                trainingRepository.updateExercise(
+                    editing.copy(
+                        exerciseDefinition = exerciseId,
+                        sets = sets,
+                        reps = reps,
+                        weight = weight,
+                        rpe = rpe,
+                        notes = notes
+                    )
+                )
+            }
+            cancelAddingExercise()
+            return
+        }
+
         viewModelScope.launch{
             trainingRepository.addExerciseToWorkout(
                 Exercise(
@@ -388,12 +424,24 @@ class TrainingViewModel(
         _isAddingExercise.value = true
     }
 
+    fun startEditingExercise(exercise: Exercise) {
+        _editingExercise.value = exercise
+        _selectedExerciseId.value = exercise.exerciseDefinition
+        _exerciseSets.value = exercise.sets
+        _exerciseReps.value = exercise.reps
+        _exerciseWeight.value = exercise.weight
+        _exerciseRpe.value = exercise.rpe
+        _exerciseNotes.value = exercise.notes
+        _isAddingExercise.value = true
+    }
+
     fun cancelAddingExercise() {
         _isAddingExercise.value = false
         clearExerciseInput()
     }
 
     fun clearExerciseInput(){
+        _editingExercise.value = null
         _selectedExerciseId.value = null
         _exerciseSets.value = null
         _exerciseReps.value = null

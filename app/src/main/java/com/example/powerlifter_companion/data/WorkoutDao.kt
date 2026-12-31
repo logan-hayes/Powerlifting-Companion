@@ -12,6 +12,14 @@ interface WorkoutDao {
     @Insert
     suspend fun insertWorkout(workout: Workout)
 
+    @Query(
+        """
+        UPDATE workout SET workout_name = :name, notes = :notes, updated_at = :now
+        WHERE workout_id = :workoutId
+        """
+    )
+    suspend fun setNameAndNotes(workoutId: String, name: String, notes: String, now: Long)
+
     // Use TrainingRepository.deleteWorkout, which also marks what's inside it.
     @Query("UPDATE workout SET deleted_at = :now, updated_at = :now WHERE workout_id = :workoutId")
     suspend fun markDeleted(workoutId: String, now: Long)

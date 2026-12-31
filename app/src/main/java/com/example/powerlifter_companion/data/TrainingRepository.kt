@@ -63,6 +63,9 @@ class TrainingRepository(
         }
     }
 
+    suspend fun renameTrainingBlock(blockId: String, name: String) =
+        trainingBlocksDao.setName(blockId, name, System.currentTimeMillis())
+
     // The database only cascades real deletes, so everything inside the block
     // has to be marked here too.
     suspend fun deleteTrainingBlock(blockId: String) = db.withTransaction {
@@ -95,6 +98,9 @@ class TrainingRepository(
                 )
             )
         }
+
+    suspend fun editWorkout(workoutId: String, name: String, notes: String) =
+        workoutDao.setNameAndNotes(workoutId, name, notes, System.currentTimeMillis())
 
     // The database only cascades real deletes, so everything inside the workout
     // has to be marked here too.
@@ -166,6 +172,10 @@ class TrainingRepository(
             .maxOfOrNull { it.position } ?: 0
         exerciseDao.insertExercise(exercise.copy(position = lastPosition + 1))
     }
+
+    // Changes the plan only. Anything already logged for it keeps its numbers.
+    suspend fun updateExercise(exercise: Exercise) =
+        exerciseDao.updateExercise(exercise.copy(updatedAt = System.currentTimeMillis()))
 
     fun getExercisesInWorkout(workoutId: String) =
         exerciseDao.getAllExercisesInWorkout(workoutId)

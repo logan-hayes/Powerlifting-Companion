@@ -74,15 +74,25 @@ class BuildLogInputTest {
                 ExerciseLogInput(
                     "ex", log.status, log.actualSets, log.actualReps, log.actualWeight, log.actualRpe
                 ),
-                buildLogInput(planned, log.toEntryState(unit), unit)
+                buildLogInput(planned, log.toEntryState(planned, unit), unit)
             )
         }
     }
 
     @Test
+    fun changingThePlanLaterDoesNotRewriteWhatWasLogged() {
+        val entry = savedLog(ExerciseLogStatus.COMPLETED_AS_PLANNED, 5, 3, 90f, 8f)
+            .toEntryState(planned, WeightUnit.LB)
+        assertEquals(
+            ExerciseLogInput("ex", ExerciseLogStatus.MODIFIED, 5, 3, 90f, 8f),
+            buildLogInput(planned, entry, WeightUnit.LB)
+        )
+    }
+
+    @Test
     fun editingTheWeightReplacesTheLoggedOne() {
         val entry = savedLog(ExerciseLogStatus.MODIFIED, 3, 2, 102.5f, 9f)
-            .toEntryState(WeightUnit.KG)
+            .toEntryState(planned, WeightUnit.KG)
             .copy(actualWeight = "105")
         assertEquals(105f, log(entry).actualWeight)
     }

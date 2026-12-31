@@ -57,6 +57,7 @@ import com.example.powerlifter_companion.entities.Exercise
 import com.example.powerlifter_companion.entities.ExerciseDefinition
 import com.example.powerlifter_companion.entities.TrainingWeek
 import com.example.powerlifter_companion.entities.Workout
+import com.example.powerlifter_companion.ui.Components.EditNameDialog
 import com.example.powerlifter_companion.ui.Components.LocalWeightUnit
 import com.example.powerlifter_companion.ui.theme.BackgroundGray
 import com.example.powerlifter_companion.ui.theme.PrimaryRed
@@ -76,6 +77,7 @@ fun BlockOverviewScreen(
     onBackClick: () -> Unit,
     onStartWorkout: (Workout) -> Unit,
     onEditWorkout: (Workout) -> Unit,
+    onEditWorkoutDetails: (workout: Workout, name: String, notes: String) -> Unit,
     onDuplicateWorkout: (Workout) -> Unit,
     onCopyWeek: (source: TrainingWeek, target: TrainingWeek) -> Unit,
     onCopyWeekToEmptyWeeks: (source: TrainingWeek) -> Unit,
@@ -155,6 +157,7 @@ fun BlockOverviewScreen(
                     onCopyToEmptyWeeks = { onCopyWeekToEmptyWeeks(weekWithWorkouts.week) },
                     onStartWorkout = onStartWorkout,
                     onEditWorkout = onEditWorkout,
+                    onEditWorkoutDetails = onEditWorkoutDetails,
                     onDuplicateWorkout = onDuplicateWorkout,
                     onAddWorkoutClick = {
                         onAddWorkoutClick(weekWithWorkouts.week.trainingWeekId)
@@ -192,6 +195,7 @@ private fun WeekSection(
     onCopyToEmptyWeeks: () -> Unit,
     onStartWorkout: (Workout) -> Unit,
     onEditWorkout: (Workout) -> Unit,
+    onEditWorkoutDetails: (workout: Workout, name: String, notes: String) -> Unit,
     onDuplicateWorkout: (Workout) -> Unit,
     onAddWorkoutClick: () -> Unit,
     onDeleteWorkout: (Workout) -> Unit
@@ -247,6 +251,9 @@ private fun WeekSection(
                     exerciseDefinitions = exerciseDefinitions,
                     onStartClick = { onStartWorkout(workoutWithExercises.workout) },
                     onEditClick = { onEditWorkout(workoutWithExercises.workout) },
+                    onEditDetails = { name, notes ->
+                        onEditWorkoutDetails(workoutWithExercises.workout, name, notes)
+                    },
                     onDuplicateClick = { onDuplicateWorkout(workoutWithExercises.workout) },
                     onDeleteClick = { onDeleteWorkout(workoutWithExercises.workout) }
                 )
@@ -377,10 +384,12 @@ private fun WorkoutTableCard(
     exerciseDefinitions: List<ExerciseDefinition>,
     onStartClick: () -> Unit,
     onEditClick: () -> Unit,
+    onEditDetails: (name: String, notes: String) -> Unit,
     onDuplicateClick: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    var showDetailsDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
 
     val postWorkout = workoutWithExercises.postWorkout
@@ -454,10 +463,17 @@ private fun WorkoutTableCard(
                             onDismissRequest = { menuExpanded = false }
                         ) {
                             DropdownMenuItem(
-                                text = { Text("Edit Workout") },
+                                text = { Text("Edit Exercises") },
                                 onClick = {
                                     menuExpanded = false
                                     onEditClick()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Edit Name & Notes") },
+                                onClick = {
+                                    menuExpanded = false
+                                    showDetailsDialog = true
                                 }
                             )
                             DropdownMenuItem(
@@ -512,6 +528,16 @@ private fun WorkoutTableCard(
                 }
             }
         }
+    }
+
+    if (showDetailsDialog) {
+        EditNameDialog(
+            title = "Edit Workout",
+            initialName = workoutWithExercises.workout.workoutName,
+            initialNotes = workoutWithExercises.workout.notes,
+            onDismiss = { showDetailsDialog = false },
+            onSave = onEditDetails
+        )
     }
 
     if (showDeleteDialog) {
