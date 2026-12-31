@@ -162,7 +162,7 @@ fun BlockTableRow(
     reps: String,
     weight: String,
     rpe: String,
-    notes: String)
+    notes: String?) // null leaves the notes column out
 {
 
 
@@ -177,6 +177,8 @@ fun BlockTableRow(
         TableCell(reps, weight = 1f)
         TableCell(weight, weight = 1f)
         TableCell(rpe, weight = 1f)
-        TableCell(notes, weight = 2f)
+        if (notes != null) {
+            TableCell(notes, weight = 2f)
+        }
     }
 }

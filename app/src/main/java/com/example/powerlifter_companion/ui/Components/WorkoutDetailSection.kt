@@ -12,6 +12,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.*
@@ -23,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -66,6 +69,7 @@ fun WorkoutDetailSection(
     onDeleteExercise: (Exercise) -> Unit
 ) {
     val unit = LocalWeightUnit.current
+    var lastMovedId by remember { mutableStateOf<String?>(null) }
     var exerciseToDelete by remember { mutableStateOf<Exercise?>(null) }
     var selectedCategories by remember { mutableStateOf(setOf<ExerciseCategory>()) }
     var selectedMuscleGroups by remember { mutableStateOf(setOf<MuscleGroup>()) }
@@ -127,7 +131,7 @@ fun WorkoutDetailSection(
         // The menu column is 48.dp wide; the header gets a matching spacer so
         // the columns stay lined up.
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(modifier = Modifier.weight(1f)) { BlockTableHeader() }
+            Box(modifier = Modifier.weight(1f)) { BlockTableHeader(showNotes = false) }
             Spacer(modifier = Modifier.width(48.dp))
         }
 
@@ -146,27 +150,60 @@ fun WorkoutDetailSection(
                 .firstOrNull { it.exerciseDefinitionID == exercise.exerciseDefinition }
                 ?.name ?: "Unknown"
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(modifier = Modifier.weight(1f)) {
-                    BlockTableRow(
-                        exercise = name,
-                        sets = exercise.sets?.toString() ?: "",
-                        reps = exercise.reps.toString(),
-                        weight = exercise.weight?.let(unit::format) ?: "",
-                        rpe = exercise.rpe?.toString() ?: "",
-                        notes = exercise.notes ?: ""
+            // The moved exercise stays tinted so it's easy to follow while
+            // tapping an arrow several times.
+            Column(
+                modifier = Modifier.background(
+                    if (exercise.exerciseID == lastMovedId) Color.White.copy(alpha = 0.12f)
+                    else Color.Transparent
+                )
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        BlockTableRow(
+                            exercise = name,
+                            sets = exercise.sets?.toString() ?: "",
+                            reps = exercise.reps.toString(),
+                            weight = exercise.weight?.let(unit::format) ?: "",
+                            rpe = exercise.rpe?.toString() ?: "",
+                            notes = null
+                        )
+                    }
+                    ExerciseMenu(
+                        exerciseName = name,
+                        onEdit = { onEditExercise(exercise) },
+                        onDuplicate = { onDuplicateExercise(exercise) },
+                        onDelete = { exerciseToDelete = exercise }
                     )
                 }
-                ExerciseMenu(
-                    exerciseName = name,
-                    canMoveUp = index > 0,
-                    canMoveDown = index < exercises.lastIndex,
-                    onEdit = { onEditExercise(exercise) },
-                    onDuplicate = { onDuplicateExercise(exercise) },
-                    onMoveUp = { onMoveExercise(exercise, true) },
-                    onMoveDown = { onMoveExercise(exercise, false) },
-                    onDelete = { exerciseToDelete = exercise }
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = exercise.notes.orEmpty(),
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 4.dp),
+                        color = Color.White.copy(alpha = 0.75f),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    MoveButton(
+                        icon = Icons.Default.KeyboardArrowUp,
+                        description = "Move $name up",
+                        enabled = index > 0,
+                        onClick = {
+                            lastMovedId = exercise.exerciseID
+                            onMoveExercise(exercise, true)
+                        }
+                    )
+                    MoveButton(
+                        icon = Icons.Default.KeyboardArrowDown,
+                        description = "Move $name down",
+                        enabled = index < exercises.lastIndex,
+                        onClick = {
+                            lastMovedId = exercise.exerciseID
+                            onMoveExercise(exercise, false)
+                        }
+                    )
+                }
             }
             HorizontalDivider(color = Color.White.copy(alpha = 0.15f))
         }
@@ -358,23 +395,37 @@ fun WorkoutDetailSection(
 }
 
 @Composable
+private fun MoveButton(
+    icon: ImageVector,
+    description: String,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        colors = IconButtonDefaults.iconButtonColors(
+            contentColor = Color.White,
+            disabledContentColor = Color.White.copy(alpha = 0.3f)
+        )
+    ) {
+        Icon(imageVector = icon, contentDescription = description)
+    }
+}
+
+@Composable
 private fun ExerciseMenu(
     exerciseName: String,
-    canMoveUp: Boolean,
-    canMoveDown: Boolean,
     onEdit: () -> Unit,
     onDuplicate: () -> Unit,
-    onMoveUp: () -> Unit,
-    onMoveDown: () -> Unit,
     onDelete: () -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
 
     @Composable
-    fun Item(text: String, enabled: Boolean = true, onClick: () -> Unit) {
+    fun Item(text: String, onClick: () -> Unit) {
         DropdownMenuItem(
             text = { Text(text) },
-            enabled = enabled,
             onClick = {
                 expanded = false
                 onClick()
@@ -396,8 +447,6 @@ private fun ExerciseMenu(
         ) {
             Item("Edit Exercise", onClick = onEdit)
             Item("Duplicate Exercise", onClick = onDuplicate)
-            Item("Move Up", enabled = canMoveUp, onClick = onMoveUp)
-            Item("Move Down", enabled = canMoveDown, onClick = onMoveDown)
             Item("Delete Exercise", onClick = onDelete)
         }
     }

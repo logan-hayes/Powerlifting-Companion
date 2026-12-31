@@ -475,7 +475,7 @@ fun RowScope.TableCell(
 }
 
 @Composable
-fun BlockTableHeader(){
+fun BlockTableHeader(showNotes: Boolean = true){
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -488,7 +488,9 @@ fun BlockTableHeader(){
         TableCell("Reps", weight = 1f, isHeader = true)
         TableCell("Wt.", weight = 1f, isHeader = true)
         TableCell("RPE", weight = 1f, isHeader = true)
-        TableCell("Notes", weight = 2f, isHeader = true)
+        if (showNotes) {
+            TableCell("Notes", weight = 2f, isHeader = true)
+        }
 
     }
 }
