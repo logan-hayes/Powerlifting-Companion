@@ -14,16 +14,18 @@ import com.example.powerlifter_companion.ui.profileUi
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import com.example.powerlifter_companion.data.AppDatabase
+import com.example.powerlifter_companion.data.LifterProfile
 import com.example.powerlifter_companion.data.TrainingRepository
 import com.example.powerlifter_companion.ui.Components.BottomBar
 import com.example.powerlifter_companion.ui.Components.topBarHome
 import com.example.powerlifter_companion.ui.PerformanceHeader
 import com.example.powerlifter_companion.ui.blockHeader
 import com.example.powerlifter_companion.ui.profileHeader
+import com.example.powerlifter_companion.viewmodel.ProfileViewModel
 import com.example.powerlifter_companion.viewmodel.TrainingViewModel
 
 @Composable
-fun Scaffolding() {
+fun Scaffolding(profile: LifterProfile, profileViewModel: ProfileViewModel) {
     val context = LocalContext.current
 
     val trainingViewModel = remember {
@@ -37,21 +39,10 @@ fun Scaffolding() {
                 exerciseDao = db.exerciseDao(),
                 exerciseDefinitionDao = db.exerciseDefinitionDao(),
                 postWorkoutDao = db.postWorkoutDao(),
-                exerciseLogDao = db.exerciseLogDao(),
-                usersDao = db.usersDao(),
-                bodyMetricLogDao = db.bodyMetricLogDao()
+                exerciseLogDao = db.exerciseLogDao()
             )
         )
     }
-    LaunchedEffect(Unit) {
-        trainingViewModel.seedExercises()
-        // Every hardcoded userId = 1L write (training blocks, workout
-        // completions) assumes this row exists; nothing ever created it
-        // before, which is why completing a workout crashed with a foreign
-        // key constraint failure the first time that insert actually ran.
-        trainingViewModel.seedDefaultUser()
-    }
-
     val selectedIndex = remember { mutableStateOf(0) }
     Scaffold(
         topBar = {
@@ -79,9 +70,9 @@ fun Scaffolding() {
                         selectedIndex.value = 2
                     }
                 )
-                1 -> PerformanceUi(trainingViewModel)
+                1 -> PerformanceUi(profile)
                 2 -> blockUi(trainingViewModel)
-                3 -> profileUi()
+                3 -> profileUi(profile, profileViewModel)
             }
         }
     }

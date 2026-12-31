@@ -1,14 +1,11 @@
 package com.example.powerlifter_companion.data
 
-import com.example.powerlifter_companion.entities.BodyMetricLog
-import com.example.powerlifter_companion.entities.BodyMetricType
 import com.example.powerlifter_companion.entities.Exercise
 import com.example.powerlifter_companion.entities.ExerciseLog
 import com.example.powerlifter_companion.entities.ExerciseLogStatus
 import com.example.powerlifter_companion.entities.PostWorkout
 import com.example.powerlifter_companion.entities.TrainingBlocks
 import com.example.powerlifter_companion.entities.TrainingWeek
-import com.example.powerlifter_companion.entities.Users
 import com.example.powerlifter_companion.entities.Workout
 import kotlinx.coroutines.flow.first
 
@@ -20,7 +17,7 @@ data class ExerciseLogInput(
     val status: ExerciseLogStatus,
     val actualSets: Int?,
     val actualReps: Int?,
-    val actualWeight: Int?,
+    val actualWeight: Float?, // kilograms
     val actualRpe: Float?
 )
 
@@ -31,9 +28,7 @@ class TrainingRepository(
     private val exerciseDao: ExerciseDao,
     private val exerciseDefinitionDao: ExerciseDefinitionDao,
     private val postWorkoutDao: PostWorkoutDao,
-    private val exerciseLogDao: ExerciseLogDao,
-    private val usersDao: UsersDao,
-    private val bodyMetricLogDao: BodyMetricLogDao
+    private val exerciseLogDao: ExerciseLogDao
 ) {
 
     // Block specific
@@ -135,25 +130,6 @@ class TrainingRepository(
     fun getAllExerciseDefinitions() =
         exerciseDefinitionDao.getAllExerciseDefinitions()
 
-    suspend fun seedExercisesIfEmpty() {
-        if (exerciseDefinitionDao.getExerciseDefinitionCount() == 0) {
-            exerciseDefinitionDao.insertExerciseDefinitionList(
-                ExerciseSeedData.defaultExercises
-            )
-        }
-    }
-
-    // The whole app hardcodes userId = 1L (block creation, workout
-    // completion, ...) but nothing ever created that row, so any insert with
-    // an enforced foreign key to users (PostWorkout) throws a
-    // SQLiteConstraintException the first time it actually runs. Seed it the
-    // same way the exercise definitions are seeded.
-    suspend fun seedDefaultUserIfMissing() {
-        if (usersDao.getUserById(1L) == null) {
-            usersDao.insertUser(Users(userId = 1L, name = "Default User", email = null))
-        }
-    }
-
     // Block overview (continuous-scroll redesign): block-scoped reads so the
     // ViewModel can build one nested Week -> Workout -> Exercise structure
     // instead of requiring a week/workout to be selected first.
@@ -209,48 +185,4 @@ class TrainingRepository(
             }
         )
     }
-
-    // Body metric history (bodyweight + per-lift estimated 1RM). Each call
-    // adds a new row rather than overwriting — that's the whole point versus
-    // the old single-value approach.
-    suspend fun logBodyweight(userId: Long, value: Float, notes: String? = null) {
-        bodyMetricLogDao.insertBodyMetricLog(
-            BodyMetricLog(
-                userId = userId,
-                metricType = BodyMetricType.BODYWEIGHT,
-                exerciseDefinitionId = null,
-                value = value,
-                notes = notes
-            )
-        )
-    }
-
-    suspend fun logEstimatedOneRepMax(
-        userId: Long,
-        exerciseDefinitionId: Int,
-        value: Float,
-        notes: String? = null
-    ) {
-        bodyMetricLogDao.insertBodyMetricLog(
-            BodyMetricLog(
-                userId = userId,
-                metricType = BodyMetricType.ESTIMATED_ONE_REP_MAX,
-                exerciseDefinitionId = exerciseDefinitionId,
-                value = value,
-                notes = notes
-            )
-        )
-    }
-
-    fun getBodyweightHistory(userId: Long) =
-        bodyMetricLogDao.getMetricHistory(userId, BodyMetricType.BODYWEIGHT)
-
-    fun getOneRepMaxHistory(userId: Long, exerciseDefinitionId: Int) =
-        bodyMetricLogDao.getOneRepMaxHistory(userId, exerciseDefinitionId)
-
-    suspend fun getLatestBodyweight(userId: Long) =
-        bodyMetricLogDao.getLatestMetric(userId, BodyMetricType.BODYWEIGHT)
-
-    suspend fun getLatestOneRepMax(userId: Long, exerciseDefinitionId: Int) =
-        bodyMetricLogDao.getLatestOneRepMax(userId, exerciseDefinitionId)
 }

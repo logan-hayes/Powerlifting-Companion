@@ -58,9 +58,8 @@ data class BodyMetricLog(
     @ColumnInfo(name = "exercise_definition_id")
     val exerciseDefinitionId: Int? = null,
 
-    // Bodyweight or estimated 1RM value, in whatever unit the user's
-    // lbs_view setting implies — consistent with how Exercise.weight is
-    // already stored unitless elsewhere in this app.
+    // Bodyweight or estimated 1RM in kilograms, whatever unit the user views.
+    // See util/WeightUnit.
     val value: Float,
 
     @ColumnInfo(name = "recorded_at")

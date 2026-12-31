@@ -5,6 +5,7 @@ import com.example.powerlifter_companion.entities.ExerciseCategory
 import com.example.powerlifter_companion.entities.MuscleGroup
 import com.example.powerlifter_companion.entities.ExerciseLogStatus
 import com.example.powerlifter_companion.entities.BodyMetricType
+import com.example.powerlifter_companion.entities.Sex
 
 
 /**
@@ -51,5 +52,15 @@ class Converters {
     @TypeConverter
     fun toBodyMetricType(value: String): BodyMetricType {
         return BodyMetricType.valueOf(value)
+    }
+
+    @TypeConverter
+    fun fromSex(value: Sex): String {
+        return value.name
+    }
+
+    @TypeConverter
+    fun toSex(value: String): Sex {
+        return Sex.valueOf(value)
     }
 }

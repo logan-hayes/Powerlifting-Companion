@@ -38,10 +38,11 @@ import androidx.room.PrimaryKey
     val exerciseDefinition: Int,
     val sets: Int?,
     val reps: Int,
-    val weight: Int?,
+    // Kilograms; see util/WeightUnit.
+    val weight: Float?,
     val rpe: Float?,
     val notes: String?,
-    val targetWeight: Int?,
+    val targetWeight: Float?,
     val maxPercentage: Float?
 )
 

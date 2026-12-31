@@ -45,6 +45,7 @@ data class ExerciseLog(
     val status: ExerciseLogStatus,
     val actualSets: Int? = null,
     val actualReps: Int? = null,
-    val actualWeight: Int? = null,
+    // Kilograms; see util/WeightUnit.
+    val actualWeight: Float? = null,
     val actualRpe: Float? = null
 )

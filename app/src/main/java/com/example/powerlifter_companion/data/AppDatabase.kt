@@ -30,8 +30,8 @@ import com.example.powerlifter_companion.entities.BodyMetricLog
         ExerciseLog::class,
         BodyMetricLog::class
     ],
-    version = 5,
-    exportSchema = false
+    version = 6,
+    exportSchema = true
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
@@ -58,7 +58,12 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "powerlifter_database"
                 )
-                    .fallbackToDestructiveMigration()
+                    // Versions 1-5 only ever held test data (and stored weights
+                    // with no unit), so those installs are wiped once. From
+                    // version 6 on, every schema change needs a Migration here;
+                    // without one the app fails loudly instead of erasing
+                    // someone's training history.
+                    .fallbackToDestructiveMigrationFrom(1, 2, 3, 4, 5)
                     .build()
 
                 INSTANCE = instance

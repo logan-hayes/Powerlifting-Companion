@@ -48,6 +48,7 @@ import com.example.powerlifter_companion.entities.Exercise
 import com.example.powerlifter_companion.entities.ExerciseDefinition
 import com.example.powerlifter_companion.entities.ExerciseLogStatus
 import com.example.powerlifter_companion.entities.PostWorkout
+import com.example.powerlifter_companion.ui.Components.LocalWeightUnit
 import com.example.powerlifter_companion.ui.theme.BackgroundGray
 import com.example.powerlifter_companion.ui.theme.PrimaryRed
 
@@ -77,6 +78,8 @@ fun CurrentWorkoutScreen(
     val gradient = Brush.verticalGradient(
         colors = listOf(BackgroundGray, PrimaryRed)
     )
+
+    val unit = LocalWeightUnit.current
 
     // Starts in summary mode when a log already exists; "Edit Log" switches
     // to the entry form. Re-keyed on the workout's log so re-entering an
@@ -141,7 +144,7 @@ fun CurrentWorkoutScreen(
                 exerciseName = exerciseName,
                 plannedSets = exercise.sets?.toString() ?: "-",
                 plannedReps = exercise.reps.toString(),
-                plannedWeight = exercise.weight?.toString() ?: "-",
+                plannedWeight = exercise.weight?.let(unit::formatWithLabel) ?: "-",
                 plannedRpe = exercise.rpe?.toString() ?: "-",
                 entry = entry,
                 onEntryChange = { updated -> entryStates[exercise.exerciseID] = updated }
@@ -198,7 +201,7 @@ fun CurrentWorkoutScreen(
                         actualSets = exercise.sets,
                         actualReps = if (isModified) entry.actualReps.toIntOrNull() ?: exercise.reps
                             else exercise.reps,
-                        actualWeight = if (isModified) entry.actualWeight.toIntOrNull() ?: exercise.weight
+                        actualWeight = if (isModified) unit.parseToKg(entry.actualWeight) ?: exercise.weight
                             else exercise.weight,
                         actualRpe = if (isModified) entry.actualRpe.toFloatOrNull() ?: exercise.rpe
                             else exercise.rpe
@@ -350,7 +353,7 @@ private fun CurrentWorkoutExerciseCard(
                         modifier = Modifier.weight(1f),
                         label = { Text("Weight") },
                         placeholder = { Text(plannedWeight) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true
                     )
                     OutlinedTextField(

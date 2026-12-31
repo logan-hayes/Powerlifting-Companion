@@ -45,7 +45,7 @@ fun WorkoutDetailSection(
     selectedExerciseId: Long?,
     sets: Int?,
     reps: Int?,
-    weight: Int?,
+    weight: Float?, // kilograms
     rpe: Float?,
     notes: String,
     isAddingExercise: Boolean,
@@ -53,7 +53,7 @@ fun WorkoutDetailSection(
     onExerciseSelected: (Long) -> Unit,
     onSetsChange: (Int?) -> Unit,
     onRepsChange: (Int?) -> Unit,
-    onWeightChange: (Int?) -> Unit,
+    onWeightChange: (Float?) -> Unit,
     onRpeChange: (Float?) -> Unit,
     onNotesChange: (String) -> Unit,
     onStartAddExercise: () -> Unit,
@@ -61,21 +61,12 @@ fun WorkoutDetailSection(
     onAddExercise: () -> Unit,
     onDeleteExercise: (Exercise) -> Unit
 ) {
+    val unit = LocalWeightUnit.current
     var exerciseToDelete by remember { mutableStateOf<Exercise?>(null) }
     var selectedCategories by remember { mutableStateOf(setOf<ExerciseCategory>()) }
     var selectedMuscleGroups by remember { mutableStateOf(setOf<MuscleGroup>()) }
 
-    // Dark, high-contrast field colours: the default focused label/border use
-    // the theme's primary (red), which disappears on the red gradient.
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedTextColor = Color.White,
-        unfocusedTextColor = Color.White,
-        focusedBorderColor = Color.White,
-        unfocusedBorderColor = Color.Gray,
-        focusedLabelColor = Color.White,
-        unfocusedLabelColor = Color.LightGray,
-        cursorColor = Color.White
-    )
+    val fieldColors = darkFieldColors()
 
     // Scrolls (so long workouts are reachable) and has side padding (the
     // parent adds none on this screen).
@@ -155,7 +146,7 @@ fun WorkoutDetailSection(
                             ?.name ?: "Unknown",
                         sets = exercise.sets?.toString() ?: "",
                         reps = exercise.reps.toString(),
-                        weight = exercise.weight?.toString() ?: "",
+                        weight = exercise.weight?.let(unit::format) ?: "",
                         rpe = exercise.rpe?.toString() ?: "",
                         notes = exercise.notes ?: ""
                     )
@@ -237,13 +228,12 @@ fun WorkoutDetailSection(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                NumberStepper(
+                WeightStepper(
                     label = "Weight",
-                    value = weight,
+                    valueKg = weight,
                     onValueChange = onWeightChange,
-                    step = 5,
-                    min = 0,
-                    startValue = 45,
+                    startLb = 45f,
+                    startKg = 20f,
                     fieldColors = fieldColors
                 )
 
@@ -362,7 +352,7 @@ fun WorkoutDetailSection(
  * [startValue]; "-" never goes below [min].
  */
 @Composable
-private fun NumberStepper(
+internal fun NumberStepper(
     label: String,
     value: Int?,
     onValueChange: (Int?) -> Unit,

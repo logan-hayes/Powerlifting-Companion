@@ -37,6 +37,10 @@ interface ExerciseDefinitionDao {
     @Query("SELECT * FROM exercise_definition ORDER BY name ASC")
     fun getAllExerciseDefinitions(): Flow<List<ExerciseDefinition>>
 
+    // Seeded ids are auto-generated, so built-in lifts are looked up by name.
+    @Query("SELECT exerciseDefinitionID FROM exercise_definition WHERE name = :name AND isCustom = 0 LIMIT 1")
+    suspend fun getBuiltInDefinitionId(name: String): Int?
+
     @Query("SELECT COUNT(*) FROM exercise_definition")
     suspend fun getExerciseDefinitionCount(): Int
 }

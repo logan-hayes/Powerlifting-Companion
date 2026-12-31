@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.powerlifter_companion.data.ExerciseLogInput
 import com.example.powerlifter_companion.data.TrainingRepository
-import com.example.powerlifter_companion.entities.BodyMetricLog
 import com.example.powerlifter_companion.entities.Exercise
 import com.example.powerlifter_companion.entities.ExerciseLogStatus
 import com.example.powerlifter_companion.entities.PostWorkout
@@ -74,8 +73,9 @@ class TrainingViewModel(
     private val _exerciseReps = MutableStateFlow<Int?>(null)
     val exerciseReps: StateFlow<Int?> = _exerciseReps
 
-    private val _exerciseWeight = MutableStateFlow<Int?>(null)
-    val exerciseWeight: StateFlow<Int?> = _exerciseWeight
+    // Kilograms; the UI converts for display.
+    private val _exerciseWeight = MutableStateFlow<Float?>(null)
+    val exerciseWeight: StateFlow<Float?> = _exerciseWeight
 
     private val _exerciseRpe = MutableStateFlow<Float?>(null)
     val exerciseRpe: StateFlow<Float?> = _exerciseRpe
@@ -423,7 +423,7 @@ class TrainingViewModel(
         _exerciseReps.value = reps
     }
 
-    fun updateWeight(weight: Int?){
+    fun updateWeight(weight: Float?){
         _exerciseWeight.value = weight
     }
 
@@ -447,18 +447,6 @@ class TrainingViewModel(
         _errorMessage.value = null
     }
 
-    fun seedExercises() {
-        viewModelScope.launch {
-            trainingRepository.seedExercisesIfEmpty()
-        }
-    }
-
-    fun seedDefaultUser() {
-        viewModelScope.launch {
-            trainingRepository.seedDefaultUserIfMissing()
-        }
-    }
-
     //Today's Workout completion flow//
 
     fun completeWorkout(
@@ -475,38 +463,4 @@ class TrainingViewModel(
             )
         }
     }
-
-    //Body metric history (bodyweight + per-lift estimated 1RM)//
-
-    val bodyweightHistory: StateFlow<List<BodyMetricLog>> =
-        trainingRepository.getBodyweightHistory(1L)
-            .stateIn(
-                scope = viewModelScope,
-                started = SharingStarted.WhileSubscribed(5000),
-                initialValue = emptyList()
-            )
-
-    fun logBodyweight(value: Float, notes: String? = null) {
-        viewModelScope.launch {
-            trainingRepository.logBodyweight(userId = 1L, value = value, notes = notes)
-        }
-    }
-
-    fun logEstimatedOneRepMax(exerciseDefinitionId: Int, value: Float, notes: String? = null) {
-        viewModelScope.launch {
-            trainingRepository.logEstimatedOneRepMax(
-                userId = 1L,
-                exerciseDefinitionId = exerciseDefinitionId,
-                value = value,
-                notes = notes
-            )
-        }
-    }
-
-    // Per-lift history isn't a single app-wide StateFlow since which lift is
-    // being viewed is a UI concern (e.g. a lift picker on the Performance
-    // screen) — call this with whichever exerciseDefinitionId is selected.
-    fun getOneRepMaxHistory(exerciseDefinitionId: Int) =
-        trainingRepository.getOneRepMaxHistory(1L, exerciseDefinitionId)
-
 }

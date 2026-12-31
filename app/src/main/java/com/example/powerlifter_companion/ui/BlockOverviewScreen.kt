@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import com.example.powerlifter_companion.entities.Exercise
 import com.example.powerlifter_companion.entities.ExerciseDefinition
 import com.example.powerlifter_companion.entities.Workout
+import com.example.powerlifter_companion.ui.Components.LocalWeightUnit
 import com.example.powerlifter_companion.ui.theme.BackgroundGray
 import com.example.powerlifter_companion.ui.theme.PrimaryRed
 import com.example.powerlifter_companion.viewmodel.TrainingViewModel
@@ -429,7 +430,7 @@ private fun ExerciseTableRow(exercise: Exercise, exerciseName: String) {
         TableCellText(exercise.sets?.toString() ?: "-", weight = 1f, align = TextAlign.End)
         TableCellText(exercise.reps.toString(), weight = 1f, align = TextAlign.End)
         TableCellText(
-            exercise.weight?.toString()
+            exercise.weight?.let(LocalWeightUnit.current::format)
                 ?: exercise.maxPercentage?.let { "${it.toInt()}%" }
                 ?: "-",
             weight = 1f,

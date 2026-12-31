@@ -22,8 +22,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -32,7 +30,7 @@ import com.example.powerlifter_companion.ui.theme.BackgroundGray
 import com.example.powerlifter_companion.ui.theme.PrimaryRed
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import com.example.powerlifter_companion.viewmodel.TrainingViewModel
+import com.example.powerlifter_companion.data.LifterProfile
 
 /**
  * @author Logan Hayes
@@ -60,10 +58,7 @@ fun PerformanceHeader(){
 }
 
 @Composable
-fun PerformanceUi(trainingViewModel: TrainingViewModel){
-
-    val bodyweightHistory by trainingViewModel.bodyweightHistory.collectAsState()
-    val latestBodyweight = bodyweightHistory.lastOrNull()?.value
+fun PerformanceUi(profile: LifterProfile){
     val gradientBlack = Brush.verticalGradient(
         colors = listOf(
             BackgroundGray,
@@ -86,13 +81,13 @@ fun PerformanceUi(trainingViewModel: TrainingViewModel){
         StrengthSummaryCard(
             modifier = Modifier.weight(1f),
             title = "DOTS Score",
-            value = "500"
+            value = formatDots(profile.dots)
         )
 
             StrengthSummaryCard(
                 modifier = Modifier.weight(1f),
                 title = "Total",
-                value = "1500"
+                value = profile.totalKg?.let(profile.unit::formatWithLabel) ?: "–"
             )
         }
 
@@ -103,7 +98,7 @@ fun PerformanceUi(trainingViewModel: TrainingViewModel){
         StrengthSummaryCard(
             modifier = Modifier.fillMaxWidth(),
             title = "Bodyweight",
-            value = latestBodyweight?.toString() ?: "No entries yet"
+            value = profile.bodyweightKg?.let(profile.unit::formatWithLabel) ?: "No entries yet"
         )
 
         Spacer(modifier = Modifier.height(16.dp))
