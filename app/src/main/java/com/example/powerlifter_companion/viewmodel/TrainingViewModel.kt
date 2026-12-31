@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.powerlifter_companion.data.ExerciseLogInput
 import com.example.powerlifter_companion.data.TrainingRepository
 import com.example.powerlifter_companion.entities.Exercise
+import com.example.powerlifter_companion.entities.ExerciseLog
 import com.example.powerlifter_companion.entities.ExerciseLogStatus
 import com.example.powerlifter_companion.entities.PostWorkout
 import com.example.powerlifter_companion.entities.TrainingBlocks
@@ -17,6 +18,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -172,12 +175,28 @@ class TrainingViewModel(
                 initialValue = null
             )
 
-    // Drives the completed-summary vs entry-form choice in CurrentWorkoutScreen.
-    val postWorkoutForSelectedWorkout: StateFlow<PostWorkout?> =
+    // A completed workout together with what was logged for each exercise.
+    data class LoggedWorkout(
+        val postWorkout: PostWorkout,
+        val exerciseLogs: List<ExerciseLog>
+    )
+
+    // Drives the completed-summary vs entry-form choice in CurrentWorkoutScreen
+    // and prefills the form when a log is edited. One object, so the summary
+    // never appears before the logs it needs have loaded.
+    val loggedWorkoutForSelectedWorkout: StateFlow<LoggedWorkout?> =
         _selectedWorkoutId
             .filterNotNull()
             .flatMapLatest { workoutId ->
                 trainingRepository.getPostWorkoutForWorkout(workoutId)
+            }
+            .flatMapLatest { postWorkout ->
+                if (postWorkout == null) {
+                    flowOf(null)
+                } else {
+                    trainingRepository.getExerciseLogs(postWorkout.postWorkoutId)
+                        .map { logs -> LoggedWorkout(postWorkout, logs) }
+                }
             }
             .stateIn(
                 scope = viewModelScope,

@@ -2,6 +2,7 @@ package com.example.powerlifter_companion.ui
 
 import com.example.powerlifter_companion.data.ExerciseLogInput
 import com.example.powerlifter_companion.entities.Exercise
+import com.example.powerlifter_companion.entities.ExerciseLog
 import com.example.powerlifter_companion.entities.ExerciseLogStatus
 import com.example.powerlifter_companion.util.WeightUnit
 import org.junit.Assert.assertEquals
@@ -55,5 +56,34 @@ class BuildLogInputTest {
     fun asPlannedSavesThePlan() {
         val status = ExerciseLogStatus.COMPLETED_AS_PLANNED
         assertEquals(ExerciseLogInput(7, status, 5, 3, 100f, 8f), log(ExerciseEntryState()))
+    }
+
+    private fun savedLog(status: ExerciseLogStatus, sets: Int?, reps: Int?, weight: Float?, rpe: Float?) =
+        ExerciseLog(1, 1, 7, status, sets, reps, weight, rpe)
+
+    @Test
+    fun editingWithoutChangesSavesTheSameLogInEitherUnit() {
+        val logs = listOf(
+            savedLog(ExerciseLogStatus.COMPLETED_AS_PLANNED, 5, 3, 100f, 8f),
+            savedLog(ExerciseLogStatus.MODIFIED, 3, 2, 102.5f, 9.5f),
+            savedLog(ExerciseLogStatus.MODIFIED, 3, 2, WeightUnit.LB.toKg(137.5f), 7f),
+            savedLog(ExerciseLogStatus.SKIPPED, null, null, null, null)
+        )
+        for (unit in WeightUnit.entries) for (log in logs) {
+            assertEquals(
+                ExerciseLogInput(
+                    7, log.status, log.actualSets, log.actualReps, log.actualWeight, log.actualRpe
+                ),
+                buildLogInput(planned, log.toEntryState(unit), unit)
+            )
+        }
+    }
+
+    @Test
+    fun editingTheWeightReplacesTheLoggedOne() {
+        val entry = savedLog(ExerciseLogStatus.MODIFIED, 3, 2, 102.5f, 9f)
+            .toEntryState(WeightUnit.KG)
+            .copy(actualWeight = "105")
+        assertEquals(105f, log(entry).actualWeight)
     }
 }

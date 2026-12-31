@@ -83,7 +83,7 @@ fun blockUi(
     val rpe by trainingViewModel.exerciseRpe.collectAsState()
     val exerciseNotes by trainingViewModel.exerciseNotes.collectAsState()
     val isAddingWorkout by trainingViewModel.isAddingWorkout.collectAsState()
-    val postWorkoutForSelectedWorkout by trainingViewModel.postWorkoutForSelectedWorkout.collectAsState()
+    val loggedWorkout by trainingViewModel.loggedWorkoutForSelectedWorkout.collectAsState()
     // Looked up directly by id (not via workoutsInTrainingWeek, which stays
     // empty when a workout is opened from the block overview, since that
     // flow never selects a training week) — see TrainingViewModel for why.
@@ -154,7 +154,11 @@ fun blockUi(
                         workoutName = selectedWorkout?.workoutName ?: "Current Workout",
                         exercises = exercises,
                         exerciseDefinitions = exerciseDefinitions,
-                        existingPostWorkout = postWorkoutForSelectedWorkout,
+                        // Until the new workout's log loads, this still holds the
+                        // previously opened workout's.
+                        existingLog = loggedWorkout?.takeIf {
+                            it.postWorkout.workoutId == selectedWorkoutId
+                        },
                         onBackClick = {
                             isViewingCurrentWorkout = false
                             trainingViewModel.clearSelectedWorkout()

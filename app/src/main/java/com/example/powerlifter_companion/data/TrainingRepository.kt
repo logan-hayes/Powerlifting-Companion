@@ -141,6 +141,9 @@ class TrainingRepository(
 
     // Today's Workout completion flow: records one PostWorkout (workout-level
     // summary) plus one ExerciseLog per exercise (what actually happened).
+    fun getExerciseLogs(postWorkoutId: Int) =
+        exerciseLogDao.getExerciseLogsForPostWorkout(postWorkoutId)
+
     fun getPostWorkoutForWorkout(workoutId: Long) =
         postWorkoutDao.getPostWorkoutByWorkoutId(workoutId)
 

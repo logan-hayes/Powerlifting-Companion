@@ -46,20 +46,40 @@ import androidx.compose.ui.unit.dp
 import com.example.powerlifter_companion.data.ExerciseLogInput
 import com.example.powerlifter_companion.entities.Exercise
 import com.example.powerlifter_companion.entities.ExerciseDefinition
+import com.example.powerlifter_companion.entities.ExerciseLog
 import com.example.powerlifter_companion.entities.ExerciseLogStatus
 import com.example.powerlifter_companion.entities.PostWorkout
 import com.example.powerlifter_companion.ui.Components.LocalWeightUnit
 import com.example.powerlifter_companion.ui.theme.BackgroundGray
 import com.example.powerlifter_companion.ui.theme.PrimaryRed
 import com.example.powerlifter_companion.util.WeightUnit
+import com.example.powerlifter_companion.viewmodel.TrainingViewModel
 
 internal data class ExerciseEntryState(
     val status: ExerciseLogStatus = ExerciseLogStatus.COMPLETED_AS_PLANNED,
     val actualSets: String = "",
     val actualReps: String = "",
     val actualWeight: String = "",
-    val actualRpe: String = ""
+    val actualRpe: String = "",
+    // Set when editing a saved log. If the weight text is left alone, this exact
+    // value is saved again instead of the rounded one on screen.
+    val loggedWeightKg: Float? = null
 )
+
+/** Turns a saved log back into the form it came from, so it can be edited. */
+internal fun ExerciseLog.toEntryState(unit: WeightUnit): ExerciseEntryState =
+    if (status == ExerciseLogStatus.MODIFIED) {
+        ExerciseEntryState(
+            status = status,
+            actualSets = actualSets?.toString() ?: "",
+            actualReps = actualReps?.toString() ?: "",
+            actualWeight = actualWeight?.let(unit::format) ?: "",
+            actualRpe = actualRpe?.toString()?.removeSuffix(".0") ?: "",
+            loggedWeightKg = actualWeight
+        )
+    } else {
+        ExerciseEntryState(status = status)
+    }
 
 /**
  * What gets saved for one exercise. A field left blank on a modified exercise
@@ -94,7 +114,9 @@ internal fun buildLogInput(
         status = entry.status,
         actualSets = entry.actualSets.toIntOrNull() ?: exercise.sets,
         actualReps = entry.actualReps.toIntOrNull() ?: exercise.reps,
-        actualWeight = unit.parseToKg(entry.actualWeight) ?: exercise.weight,
+        actualWeight = entry.loggedWeightKg?.takeIf { unit.format(it) == entry.actualWeight }
+            ?: unit.parseToKg(entry.actualWeight)
+            ?: exercise.weight,
         actualRpe = entry.actualRpe.toFloatOrNull() ?: exercise.rpe
     )
 }
@@ -111,7 +133,7 @@ fun CurrentWorkoutScreen(
     workoutName: String,
     exercises: List<Exercise>,
     exerciseDefinitions: List<ExerciseDefinition>,
-    existingPostWorkout: PostWorkout?,
+    existingLog: TrainingViewModel.LoggedWorkout?,
     onBackClick: () -> Unit,
     onCompleteWorkout: (List<ExerciseLogInput>, ExerciseLogStatus) -> Unit
 ) {
@@ -120,6 +142,7 @@ fun CurrentWorkoutScreen(
     )
 
     val unit = LocalWeightUnit.current
+    val existingPostWorkout = existingLog?.postWorkout
 
     // Starts in summary mode when a log already exists; "Edit Log" switches
     // to the entry form. Re-keyed on the workout's log so re-entering an
@@ -156,10 +179,20 @@ fun CurrentWorkoutScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        if (existingPostWorkout != null && !isEditing) {
+        if (existingLog != null && !isEditing) {
             CompletedBanner(
-                postWorkout = existingPostWorkout,
-                onEditClick = { isEditing = true }
+                postWorkout = existingLog.postWorkout,
+                onEditClick = {
+                    // Start from what was logged; otherwise saving would reset
+                    // every untouched exercise to As Planned.
+                    existingLog.exerciseLogs.forEach { log ->
+                        entryStates[log.exerciseId] = log.toEntryState(unit)
+                    }
+                    workoutLevelStatus =
+                        if (existingLog.postWorkout.completedAsPlanned) ExerciseLogStatus.COMPLETED_AS_PLANNED
+                        else ExerciseLogStatus.MODIFIED
+                    isEditing = true
+                }
             )
             return@Column
         }
