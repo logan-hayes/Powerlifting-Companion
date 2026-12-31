@@ -108,7 +108,8 @@ fun blockUi(
                 onBlockNameChange = { trainingViewModel.updateBlockName(it) },
                 onBlockLengthChange = { trainingViewModel.updateBlockLength(it) },
                 onCreateBlock = { trainingViewModel.createBlock() },
-                onBlockSelected = { trainingViewModel.selectTrainingBlock(it) }
+                onBlockSelected = { trainingViewModel.selectTrainingBlock(it) },
+                onDeleteBlock = { trainingViewModel.deleteTrainingBlock(it) }
             )
         } else {
             if (selectedWorkoutId == null) {
@@ -190,6 +191,8 @@ fun blockUi(
                         onStartAddExercise = { trainingViewModel.startAddingExercise() },
                         onCancelAddExercise = { trainingViewModel.cancelAddingExercise() },
                         onAddExercise = { trainingViewModel.addExerciseToWorkout() },
+                        onMoveExercise = { exercise, up -> trainingViewModel.moveExercise(exercise, up) },
+                        onDuplicateExercise = { trainingViewModel.duplicateExercise(it) },
                         onDeleteExercise = { trainingViewModel.deleteExercise(it) }
                     )
                 }
@@ -273,11 +276,13 @@ fun BlockListSection(
     onBlockNameChange: (String) -> Unit,
     onBlockLengthChange: (Int) -> Unit,
     onCreateBlock: () -> Unit,
-    onBlockSelected: (String) -> Unit
+    onBlockSelected: (String) -> Unit,
+    onDeleteBlock: (String) -> Unit
 ) {
     // The create form stays hidden until the user asks for it, so the block
     // name field can't be mistaken for a search box.
     var isCreatingBlock by remember { mutableStateOf(false) }
+    var blockToDelete by remember { mutableStateOf<TrainingBlocks?>(null) }
 
     Text(
         text = "Select a block or create a new one",
@@ -363,7 +368,46 @@ fun BlockListSection(
             blockName = block.blockName,
             lengthWeeks = "${block.weekLength} weeks",
             startDate = block.startDate.toString(),
-            onClick = { onBlockSelected(block.blockId) }
+            onClick = { onBlockSelected(block.blockId) },
+            onDeleteClick = { blockToDelete = block }
+        )
+    }
+
+    blockToDelete?.let { block ->
+        AlertDialog(
+            onDismissRequest = { blockToDelete = null },
+            title = { Text("Delete ${block.blockName}?") },
+            text = {
+                Text(
+                    "This deletes all of its workouts, including the ones you've logged. " +
+                        "You can't undo it."
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDeleteBlock(block.blockId)
+                        blockToDelete = null
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = PrimaryRed,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                Button(
+                    onClick = { blockToDelete = null },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.DarkGray,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text("Cancel")
+                }
+            }
         )
     }
 }
@@ -475,8 +519,11 @@ fun BlockCard(
     blockName: String,
     lengthWeeks: String,
     startDate: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onDeleteClick: () -> Unit
 ) {
+    var menuExpanded by remember { mutableStateOf(false) }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -500,22 +547,48 @@ fun BlockCard(
             ),
             elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
         ) {
-            Column(
-                modifier = Modifier.padding(18.dp)
-            ) {
-                Text(
-                    text = blockName,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(18.dp)
+                ) {
+                    Text(
+                        text = blockName,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
 
-                Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
-                Text(
-                    text = lengthWeeks,
-                    color = Color.White.copy(alpha = 0.78f)
-                )
+                    Text(
+                        text = lengthWeeks,
+                        color = Color.White.copy(alpha = 0.78f)
+                    )
+                }
+
+                Box {
+                    IconButton(onClick = { menuExpanded = true }) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = "$blockName options",
+                            tint = Color.White
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Delete Block") },
+                            onClick = {
+                                menuExpanded = false
+                                onDeleteClick()
+                            }
+                        )
+                    }
+                }
             }
         }
     }

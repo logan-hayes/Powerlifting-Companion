@@ -21,6 +21,14 @@ interface TrainingWeekDao {
     )
     fun getAllTrainingWeeksInBlock(trainingBlockId: String): Flow<List<TrainingWeek>>
 
+    @Query(
+        """
+        UPDATE training_week SET deleted_at = :now, updated_at = :now
+        WHERE deleted_at IS NULL AND block_id = :blockId
+        """
+    )
+    suspend fun markDeletedInBlock(blockId: String, now: Long)
+
     // One-time read for use inside a transaction.
     @Query(
         """

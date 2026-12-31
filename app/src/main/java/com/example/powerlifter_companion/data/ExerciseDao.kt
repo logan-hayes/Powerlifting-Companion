@@ -38,6 +38,21 @@ interface ExerciseDao {
     )
     fun getAllExercisesInWorkout(workoutId: String): Flow<List<Exercise>>
 
+    @Query(
+        """
+        UPDATE exercise SET deleted_at = :now, updated_at = :now
+        WHERE deleted_at IS NULL AND workout_id IN (
+            SELECT workout.workout_id FROM workout
+            INNER JOIN training_week ON workout.training_week_id = training_week.training_week_id
+            WHERE training_week.block_id = :blockId
+        )
+        """
+    )
+    suspend fun markDeletedInBlock(blockId: String, now: Long)
+
+    @Query("UPDATE exercise SET position = :position, updated_at = :now WHERE exerciseID = :exerciseId")
+    suspend fun setPosition(exerciseId: String, position: Int, now: Long)
+
     // One-time read for use inside a transaction.
     @Query(
         """

@@ -205,6 +205,12 @@ class TrainingViewModel(
         _blockLength.value = length
     }
 
+    fun deleteTrainingBlock(blockId: String) {
+        viewModelScope.launch {
+            trainingRepository.deleteTrainingBlock(blockId)
+        }
+    }
+
     fun clearSelectedBlock() {
         _selectedBlockId.value = null
         _selectedTrainingWeekId.value = null
@@ -400,6 +406,18 @@ class TrainingViewModel(
     fun deleteExercise(exercise: Exercise) {
         viewModelScope.launch {
             trainingRepository.deleteExercise(exercise)
+        }
+    }
+
+    fun moveExercise(exercise: Exercise, up: Boolean) {
+        viewModelScope.launch {
+            trainingRepository.moveExercise(exercise, up)
+        }
+    }
+
+    fun duplicateExercise(exercise: Exercise) {
+        viewModelScope.launch {
+            trainingRepository.duplicateExercise(exercise)
         }
     }
 

@@ -16,6 +16,15 @@ interface WorkoutDao {
     @Query("UPDATE workout SET deleted_at = :now, updated_at = :now WHERE workout_id = :workoutId")
     suspend fun markDeleted(workoutId: String, now: Long)
 
+    @Query(
+        """
+        UPDATE workout SET deleted_at = :now, updated_at = :now
+        WHERE deleted_at IS NULL AND training_week_id IN
+            (SELECT training_week_id FROM training_week WHERE block_id = :blockId)
+        """
+    )
+    suspend fun markDeletedInBlock(blockId: String, now: Long)
+
     // One-time read for use inside a transaction.
     @Query(
         """

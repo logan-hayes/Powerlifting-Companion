@@ -12,7 +12,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -23,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -59,6 +63,8 @@ fun WorkoutDetailSection(
     onStartAddExercise: () -> Unit,
     onCancelAddExercise: () -> Unit,
     onAddExercise: () -> Unit,
+    onMoveExercise: (exercise: Exercise, up: Boolean) -> Unit,
+    onDuplicateExercise: (Exercise) -> Unit,
     onDeleteExercise: (Exercise) -> Unit
 ) {
     val unit = LocalWeightUnit.current
@@ -120,12 +126,7 @@ fun WorkoutDetailSection(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // The trash column is 48.dp wide; the header gets a matching spacer so
-        // the columns stay lined up.
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(modifier = Modifier.weight(1f)) { BlockTableHeader() }
-            Spacer(modifier = Modifier.width(48.dp))
-        }
+        BlockTableHeader()
 
         Spacer(modifier = Modifier.height(8.dp))
 
@@ -137,28 +138,48 @@ fun WorkoutDetailSection(
             )
         }
 
-        exercises.forEach { exercise ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(modifier = Modifier.weight(1f)) {
-                    BlockTableRow(
-                        exercise = exerciseDefinitions
-                            .firstOrNull { it.exerciseDefinitionID == exercise.exerciseDefinition }
-                            ?.name ?: "Unknown",
-                        sets = exercise.sets?.toString() ?: "",
-                        reps = exercise.reps.toString(),
-                        weight = exercise.weight?.let(unit::format) ?: "",
-                        rpe = exercise.rpe?.toString() ?: "",
-                        notes = exercise.notes ?: ""
-                    )
-                }
-                IconButton(onClick = { exerciseToDelete = exercise }) {
-                    Icon(
-                        imageVector = Icons.Default.Delete,
-                        contentDescription = "Delete exercise",
-                        tint = Color.White
-                    )
-                }
+        exercises.forEachIndexed { index, exercise ->
+            val name = exerciseDefinitions
+                .firstOrNull { it.exerciseDefinitionID == exercise.exerciseDefinition }
+                ?.name ?: "Unknown"
+
+            BlockTableRow(
+                exercise = name,
+                sets = exercise.sets?.toString() ?: "",
+                reps = exercise.reps.toString(),
+                weight = exercise.weight?.let(unit::format) ?: "",
+                rpe = exercise.rpe?.toString() ?: "",
+                notes = exercise.notes ?: ""
+            )
+            // On their own line: four buttons beside the row would squash the table.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                ExerciseAction(
+                    icon = Icons.Default.KeyboardArrowUp,
+                    description = "Move $name up",
+                    enabled = index > 0,
+                    onClick = { onMoveExercise(exercise, true) }
+                )
+                ExerciseAction(
+                    icon = Icons.Default.KeyboardArrowDown,
+                    description = "Move $name down",
+                    enabled = index < exercises.lastIndex,
+                    onClick = { onMoveExercise(exercise, false) }
+                )
+                ExerciseAction(
+                    icon = Icons.Default.ContentCopy,
+                    description = "Duplicate $name",
+                    onClick = { onDuplicateExercise(exercise) }
+                )
+                ExerciseAction(
+                    icon = Icons.Default.Delete,
+                    description = "Delete $name",
+                    onClick = { exerciseToDelete = exercise }
+                )
             }
+            HorizontalDivider(color = Color.White.copy(alpha = 0.15f))
         }
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -344,6 +365,25 @@ fun WorkoutDetailSection(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun ExerciseAction(
+    icon: ImageVector,
+    description: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true
+) {
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        colors = IconButtonDefaults.iconButtonColors(
+            contentColor = Color.White,
+            disabledContentColor = Color.White.copy(alpha = 0.3f)
+        )
+    ) {
+        Icon(imageVector = icon, contentDescription = description)
     }
 }
 

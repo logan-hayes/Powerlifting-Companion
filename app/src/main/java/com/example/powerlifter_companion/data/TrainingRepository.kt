@@ -63,6 +63,18 @@ class TrainingRepository(
         }
     }
 
+    // The database only cascades real deletes, so everything inside the block
+    // has to be marked here too.
+    suspend fun deleteTrainingBlock(blockId: String) = db.withTransaction {
+        val now = System.currentTimeMillis()
+        exerciseLogDao.markDeletedInBlock(blockId, now)
+        postWorkoutDao.markDeletedInBlock(blockId, now)
+        exerciseDao.markDeletedInBlock(blockId, now)
+        workoutDao.markDeletedInBlock(blockId, now)
+        trainingWeekDao.markDeletedInBlock(blockId, now)
+        trainingBlocksDao.markDeleted(blockId, now)
+    }
+
     // Week specific
     fun getWeeksInBlock(blockId: String) =
         trainingWeekDao.getAllTrainingWeeksInBlock(blockId)
@@ -162,6 +174,42 @@ class TrainingRepository(
         val now = System.currentTimeMillis()
         exerciseLogDao.markDeletedForExercise(exercise.exerciseID, now)
         exerciseDao.markDeleted(exercise.exerciseID, now)
+    }
+
+    // Swaps an exercise with the one above or below it. Does nothing at the ends.
+    suspend fun moveExercise(exercise: Exercise, up: Boolean) = db.withTransaction {
+        val order = exerciseDao.getExercisesInWorkoutOnce(exercise.workoutId).toMutableList()
+        val from = order.indexOfFirst { it.exerciseID == exercise.exerciseID }
+        val to = if (up) from - 1 else from + 1
+        if (from != -1 && to in order.indices) {
+            order.add(to, order.removeAt(from))
+            saveOrder(order)
+        }
+    }
+
+    // Puts a copy directly below the original.
+    suspend fun duplicateExercise(exercise: Exercise) = db.withTransaction {
+        val order = exerciseDao.getExercisesInWorkoutOnce(exercise.workoutId).toMutableList()
+        val index = order.indexOfFirst { it.exerciseID == exercise.exerciseID }
+        if (index != -1) {
+            val copy = order[index].copy(
+                exerciseID = newId(),
+                updatedAt = System.currentTimeMillis()
+            )
+            exerciseDao.insertExercise(copy)
+            order.add(index + 1, copy)
+            saveOrder(order)
+        }
+    }
+
+    // Numbers the list 1, 2, 3..., writing only the rows whose position changed.
+    private suspend fun saveOrder(exercises: List<Exercise>) {
+        val now = System.currentTimeMillis()
+        exercises.forEachIndexed { index, exercise ->
+            if (exercise.position != index + 1) {
+                exerciseDao.setPosition(exercise.exerciseID, index + 1, now)
+            }
+        }
     }
 
     fun getAllExerciseDefinitions() =

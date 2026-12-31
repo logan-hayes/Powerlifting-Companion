@@ -12,6 +12,10 @@ interface TrainingBlocksDao {
     @Insert
     suspend fun insertTrainingBlock(trainingBlock: TrainingBlocks)
 
+    // Use TrainingRepository.deleteTrainingBlock, which also marks what's inside it.
+    @Query("UPDATE training_block SET deleted_at = :now, updated_at = :now WHERE block_id = :blockId")
+    suspend fun markDeleted(blockId: String, now: Long)
+
     @Query(
         """
         SELECT * FROM training_block

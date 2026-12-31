@@ -29,6 +29,19 @@ interface ExerciseLogDao {
     )
     suspend fun markDeletedForWorkout(workoutId: String, now: Long)
 
+    @Query(
+        """
+        UPDATE exercise_log SET deleted_at = :now, updated_at = :now
+        WHERE deleted_at IS NULL AND post_workout_id IN (
+            SELECT post_workout.post_workout_id FROM post_workout
+            INNER JOIN workout ON post_workout.workout_id = workout.workout_id
+            INNER JOIN training_week ON workout.training_week_id = training_week.training_week_id
+            WHERE training_week.block_id = :blockId
+        )
+        """
+    )
+    suspend fun markDeletedInBlock(blockId: String, now: Long)
+
     @Query("SELECT * FROM exercise_log WHERE post_workout_id = :postWorkoutId AND deleted_at IS NULL")
     fun getExerciseLogsForPostWorkout(postWorkoutId: String): Flow<List<ExerciseLog>>
 

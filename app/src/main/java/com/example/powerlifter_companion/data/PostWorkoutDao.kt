@@ -20,6 +20,18 @@ interface PostWorkoutDao {
     )
     suspend fun markDeletedForWorkout(workoutId: String, now: Long)
 
+    @Query(
+        """
+        UPDATE post_workout SET deleted_at = :now, updated_at = :now
+        WHERE deleted_at IS NULL AND workout_id IN (
+            SELECT workout.workout_id FROM workout
+            INNER JOIN training_week ON workout.training_week_id = training_week.training_week_id
+            WHERE training_week.block_id = :blockId
+        )
+        """
+    )
+    suspend fun markDeletedInBlock(blockId: String, now: Long)
+
     // LIMIT 1: two devices could each log the same workout before syncing.
     @Query(
         """
