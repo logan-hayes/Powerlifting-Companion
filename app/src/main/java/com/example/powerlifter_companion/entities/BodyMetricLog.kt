@@ -5,6 +5,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.example.powerlifter_companion.util.newId
 
 /**
  * Time-series history for bodyweight and estimated 1RM. Both were previously
@@ -44,19 +45,19 @@ import androidx.room.PrimaryKey
     ]
 )
 data class BodyMetricLog(
-    @PrimaryKey(autoGenerate = true)
+    @PrimaryKey
     @ColumnInfo(name = "body_metric_log_id")
-    val bodyMetricLogId: Long = 0,
+    val bodyMetricLogId: String = newId(),
 
     @ColumnInfo(name = "user_id")
-    val userId: Long,
+    val userId: String,
 
     @ColumnInfo(name = "metric_type")
     val metricType: BodyMetricType,
 
     // Which lift this estimated 1RM is for. Null for BODYWEIGHT rows.
     @ColumnInfo(name = "exercise_definition_id")
-    val exerciseDefinitionId: Int? = null,
+    val exerciseDefinitionId: String? = null,
 
     // Bodyweight or estimated 1RM in kilograms, whatever unit the user views.
     // See util/WeightUnit.
@@ -65,5 +66,10 @@ data class BodyMetricLog(
     @ColumnInfo(name = "recorded_at")
     val recordedAt: Long = System.currentTimeMillis(),
 
-    val notes: String? = null
+    val notes: String? = null,
+    @ColumnInfo(name = "updated_at")
+    val updatedAt: Long = System.currentTimeMillis(),
+    // Set instead of removing the row; null means not deleted.
+    @ColumnInfo(name = "deleted_at")
+    val deletedAt: Long? = null
 )

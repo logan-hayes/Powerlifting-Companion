@@ -9,7 +9,6 @@ import com.example.powerlifter_companion.entities.Exercise
 import com.example.powerlifter_companion.entities.ExerciseLog
 import com.example.powerlifter_companion.entities.ExerciseLogStatus
 import com.example.powerlifter_companion.entities.PostWorkout
-import com.example.powerlifter_companion.entities.TrainingBlocks
 import com.example.powerlifter_companion.entities.TrainingWeek
 import com.example.powerlifter_companion.entities.Workout
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,8 +28,8 @@ class TrainingViewModel(
 
     //Block Specific//
 
-    private val _selectedBlockId = MutableStateFlow<Long?>(null)
-    val selectedBlockId: StateFlow<Long?> = _selectedBlockId
+    private val _selectedBlockId = MutableStateFlow<String?>(null)
+    val selectedBlockId: StateFlow<String?> = _selectedBlockId
 
     private val _trainingBlockName = MutableStateFlow("")
     val trainingBlockName: StateFlow<String> = _trainingBlockName
@@ -45,19 +44,16 @@ class TrainingViewModel(
 
     //Week Specific//
 
-    private val _selectedTrainingWeekId = MutableStateFlow<Long?>(null)
-    val selectedTrainingWeekId: StateFlow<Long?> = _selectedTrainingWeekId
+    private val _selectedTrainingWeekId = MutableStateFlow<String?>(null)
+    val selectedTrainingWeekId: StateFlow<String?> = _selectedTrainingWeekId
 
     //Workout Specific//
 
-    private val _selectedWorkoutId = MutableStateFlow<Long?>(null)
-    val selectedWorkoutId: StateFlow<Long?> = _selectedWorkoutId
+    private val _selectedWorkoutId = MutableStateFlow<String?>(null)
+    val selectedWorkoutId: StateFlow<String?> = _selectedWorkoutId
 
     private val _workoutName = MutableStateFlow("")
     val workoutName: StateFlow<String> = _workoutName
-
-    private val _dayNumber = MutableStateFlow<Int?>(null)
-    val dayNumber: StateFlow<Int?> = _dayNumber
 
     private val _workoutNotes = MutableStateFlow("")
     val workoutNotes: StateFlow<String> = _workoutNotes
@@ -67,8 +63,8 @@ class TrainingViewModel(
 
     //Exercise Specific//
 
-    private val _selectedExerciseId = MutableStateFlow<Long?>(null)
-    val selectedExerciseId: StateFlow<Long?> = _selectedExerciseId
+    private val _selectedExerciseId = MutableStateFlow<String?>(null)
+    val selectedExerciseId: StateFlow<String?> = _selectedExerciseId
 
     private val _exerciseSets = MutableStateFlow<Int?>(null)
     val selectedSets: StateFlow<Int?> = _exerciseSets
@@ -100,12 +96,6 @@ class TrainingViewModel(
             .filterNotNull()
             .flatMapLatest { workoutId ->
                 trainingRepository.getExercisesInWorkout(workoutId)
-            }
-    val workoutsInTrainingWeek =
-        _selectedTrainingWeekId
-            .filterNotNull()
-            .flatMapLatest { trainingWeekId ->
-                trainingRepository.getWorkoutsInWeek(trainingWeekId)
             }
     val trainingWeeksInBlock =
         _selectedBlockId
@@ -158,11 +148,8 @@ class TrainingViewModel(
                 initialValue = emptyList()
             )
 
-    // Looked up by workoutId directly so it resolves correctly when a workout
-    // is selected from the block overview (which never sets the training
-    // week, so the old `workoutsInTrainingWeek.firstOrNull { ... }` lookup in
-    // BlockUI always came back null there — silently dropping every
-    // completion, since onCompleteWorkout's `selectedWorkout?.let { }` never ran).
+    // Looked up by workoutId directly, because the block overview opens a
+    // workout without ever selecting its training week.
     val selectedWorkout: StateFlow<Workout?> =
         _selectedWorkoutId
             .filterNotNull()
@@ -206,7 +193,7 @@ class TrainingViewModel(
 
     //Block Specific//
 
-    fun selectTrainingBlock(blockId: Long) {
+    fun selectTrainingBlock(blockId: String) {
         _selectedBlockId.value = blockId
     }
 
@@ -216,12 +203,6 @@ class TrainingViewModel(
 
     fun updateBlockLength(length: Int?) {
         _blockLength.value = length
-    }
-
-    fun deleteTrainingBlock(block: TrainingBlocks) {
-        viewModelScope.launch {
-            trainingRepository.deleteTrainingBlock(block)
-        }
     }
 
     fun clearSelectedBlock() {
@@ -244,13 +225,7 @@ class TrainingViewModel(
         }
 
         viewModelScope.launch{
-            trainingRepository.createTrainingBlock(
-                TrainingBlocks(
-                    userId = 1L,
-                    blockName = name,
-                    weekLength = length
-                )
-            )
+            trainingRepository.createTrainingBlock(name = name, weekLength = length)
             //resets state
             _trainingBlockName.value = ""
             _blockLength.value = null
@@ -259,19 +234,13 @@ class TrainingViewModel(
     }
     //Week Specific//
 
-    fun selectTrainingWeek(trainingWeekId: Long) {
+    fun selectTrainingWeek(trainingWeekId: String) {
         _selectedTrainingWeekId.value = trainingWeekId
-    }
-
-    fun deleteTrainingWeek(trainingWeek: TrainingWeek) {
-        viewModelScope.launch {
-            trainingRepository.deleteTrainingWeek(trainingWeek)
-        }
     }
 
     //Workout Specific//
 
-    fun selectWorkout(workoutId: Long) {
+    fun selectWorkout(workoutId: String) {
         _selectedWorkoutId.value = workoutId
     }
 
@@ -308,15 +277,7 @@ class TrainingViewModel(
         }
 
         viewModelScope.launch{
-            trainingRepository.createWorkoutInWeek(
-                Workout(
-                    workoutId = 0L,
-                    trainingWeekId = trainingWeekId,
-                    workoutName = name,
-                    dayNumber = _dayNumber.value ?: 1,
-                    notes = notes,
-                    )
-            )
+            trainingRepository.createWorkoutInWeek(trainingWeekId, name = name, notes = notes)
             _workoutName.value = ""
             _workoutNotes.value = ""
             _errorMessage.value = null
@@ -328,10 +289,6 @@ class TrainingViewModel(
         _workoutName.value = ""
         _workoutNotes.value = ""
         _errorMessage.value = null
-    }
-
-    fun selectWorkoutNumberInWeek(number: Int) {
-        _dayNumber.value = number
     }
 
     fun updateWorkoutName(name: String){
@@ -400,7 +357,7 @@ class TrainingViewModel(
             trainingRepository.addExerciseToWorkout(
                 Exercise(
                     workoutId = workoutId,
-                    exerciseDefinition = exerciseId.toInt(),
+                    exerciseDefinition = exerciseId,
                     sets = sets,
                     reps = reps,
                     weight = weight,
@@ -470,7 +427,7 @@ class TrainingViewModel(
         _exercise1RM.value = max
     }
 
-    fun selectExercise(exerciseId: Long) {
+    fun selectExercise(exerciseId: String) {
         _selectedExerciseId.value = exerciseId
     }
 
@@ -481,14 +438,13 @@ class TrainingViewModel(
     //Today's Workout completion flow//
 
     fun completeWorkout(
-        workoutId: Long,
+        workoutId: String,
         exerciseLogs: List<ExerciseLogInput>,
         overallStatus: ExerciseLogStatus
     ) {
         viewModelScope.launch {
             trainingRepository.recordWorkoutCompletion(
                 workoutId = workoutId,
-                userId = 1L,
                 exerciseLogs = exerciseLogs,
                 overallStatus = overallStatus
             )

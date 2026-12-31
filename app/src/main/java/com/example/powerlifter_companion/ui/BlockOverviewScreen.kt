@@ -79,7 +79,7 @@ fun BlockOverviewScreen(
     onDuplicateWorkout: (Workout) -> Unit,
     onCopyWeek: (source: TrainingWeek, target: TrainingWeek) -> Unit,
     onCopyWeekToEmptyWeeks: (source: TrainingWeek) -> Unit,
-    onAddWorkoutClick: (weekId: Long, currentWorkoutCount: Int) -> Unit,
+    onAddWorkoutClick: (weekId: String) -> Unit,
     onDeleteWorkout: (Workout) -> Unit
 ) {
     val gradient = Brush.verticalGradient(colors = listOf(BackgroundGray, PrimaryRed))
@@ -157,7 +157,7 @@ fun BlockOverviewScreen(
                     onEditWorkout = onEditWorkout,
                     onDuplicateWorkout = onDuplicateWorkout,
                     onAddWorkoutClick = {
-                        onAddWorkoutClick(weekWithWorkouts.week.trainingWeekId, weekWithWorkouts.workouts.size)
+                        onAddWorkoutClick(weekWithWorkouts.week.trainingWeekId)
                     },
                     onDeleteWorkout = onDeleteWorkout
                 )

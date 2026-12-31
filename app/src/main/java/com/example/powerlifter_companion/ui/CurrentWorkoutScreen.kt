@@ -148,7 +148,7 @@ fun CurrentWorkoutScreen(
     // to the entry form. Re-keyed on the workout's log so re-entering an
     // already-logged workout shows the summary again by default.
     var isEditing by remember(existingPostWorkout == null) { mutableStateOf(existingPostWorkout == null) }
-    val entryStates = remember { mutableStateMapOf<Int, ExerciseEntryState>() }
+    val entryStates = remember { mutableStateMapOf<String, ExerciseEntryState>() }
     // Used only when the workout has no exercises to log individually —
     // otherwise there'd be nothing to pick from and "Complete Workout" would
     // silently default to As Planned (what it did before this was added).

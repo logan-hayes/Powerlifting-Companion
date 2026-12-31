@@ -5,6 +5,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.example.powerlifter_companion.util.newId
 
 @Entity(
     tableName = "post_workout",
@@ -30,14 +31,19 @@ import androidx.room.PrimaryKey
     ]
 )
 data class PostWorkout(
-    @PrimaryKey(autoGenerate = true)
+    @PrimaryKey
     @ColumnInfo(name = "post_workout_id")
-    val postWorkoutId: Int = 0,
+    val postWorkoutId: String = newId(),
     @ColumnInfo(name = "workout_id")
-    val workoutId: Long,
+    val workoutId: String,
     @ColumnInfo(name = "user_id")
-    val userId: Long,
+    val userId: String,
     val completedTimeStamp: Long,
     val completedAsPlanned: Boolean,
-    val notes: String? = null
+    val notes: String? = null,
+    @ColumnInfo(name = "updated_at")
+    val updatedAt: Long = System.currentTimeMillis(),
+    // Set instead of removing the row; null means not deleted.
+    @ColumnInfo(name = "deleted_at")
+    val deletedAt: Long? = null
 )

@@ -24,7 +24,7 @@ import androidx.room.PrimaryKey
 data class UserSettings(
     @PrimaryKey
     @ColumnInfo(name = "user_id")
-    val userId: Long,
+    val userId: String,
     @ColumnInfo(name = "language")
     val language: String = "en-US",
     val darkTheme: Boolean = false,
@@ -32,5 +32,7 @@ data class UserSettings(
     @ColumnInfo(name = "notification_preferences")
     val notificationPreferences: Boolean,
     @ColumnInfo(name = "lbs_view")
-    val lbsView: Boolean = true
+    val lbsView: Boolean = true,
+    @ColumnInfo(name = "updated_at")
+    val updatedAt: Long = System.currentTimeMillis()
 )

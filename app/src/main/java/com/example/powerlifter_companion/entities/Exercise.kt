@@ -13,6 +13,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.example.powerlifter_companion.util.newId
 
 
 
@@ -30,12 +31,14 @@ import androidx.room.PrimaryKey
     ]
 )data class Exercise(
 
-    @PrimaryKey(autoGenerate = true)
-    var exerciseID: Int = 0,
+    @PrimaryKey
+    val exerciseID: String = newId(),
     @ColumnInfo(name = "workout_id")
-    val workoutId: Long,
+    val workoutId: String,
     @ColumnInfo(name = "exercise_definition")
-    val exerciseDefinition: Int,
+    val exerciseDefinition: String,
+    // Order within the workout, lowest first. Set by TrainingRepository.
+    val position: Int = 0,
     val sets: Int?,
     val reps: Int,
     // Kilograms; see util/WeightUnit.
@@ -43,7 +46,12 @@ import androidx.room.PrimaryKey
     val rpe: Float?,
     val notes: String?,
     val targetWeight: Float?,
-    val maxPercentage: Float?
+    val maxPercentage: Float?,
+    @ColumnInfo(name = "updated_at")
+    val updatedAt: Long = System.currentTimeMillis(),
+    // Set instead of removing the row; null means not deleted.
+    @ColumnInfo(name = "deleted_at")
+    val deletedAt: Long? = null
 )
 
 

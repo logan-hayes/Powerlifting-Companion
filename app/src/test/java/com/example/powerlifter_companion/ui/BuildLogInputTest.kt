@@ -11,9 +11,9 @@ import org.junit.Test
 class BuildLogInputTest {
 
     private val planned = Exercise(
-        exerciseID = 7,
-        workoutId = 1L,
-        exerciseDefinition = 1,
+        exerciseID = "ex",
+        workoutId = "w",
+        exerciseDefinition = "def",
         sets = 5,
         reps = 3,
         weight = 100f,
@@ -29,7 +29,7 @@ class BuildLogInputTest {
     fun skippedSavesNoNumbersEvenIfSomeWereTyped() {
         val status = ExerciseLogStatus.SKIPPED
         assertEquals(
-            ExerciseLogInput(7, status, null, null, null, null),
+            ExerciseLogInput("ex", status, null, null, null, null),
             log(ExerciseEntryState(status = status, actualSets = "3", actualWeight = "90"))
         )
     }
@@ -38,7 +38,7 @@ class BuildLogInputTest {
     fun modifiedSavesTypedSetsAndKeepsPlanForBlanks() {
         val status = ExerciseLogStatus.MODIFIED
         assertEquals(
-            ExerciseLogInput(7, status, 3, 3, 100f, 8f),
+            ExerciseLogInput("ex", status, 3, 3, 100f, 8f),
             log(ExerciseEntryState(status = status, actualSets = "3"))
         )
     }
@@ -47,7 +47,7 @@ class BuildLogInputTest {
     fun modifiedSavesEveryTypedField() {
         val status = ExerciseLogStatus.MODIFIED
         assertEquals(
-            ExerciseLogInput(7, status, 4, 2, 97.5f, 9.5f),
+            ExerciseLogInput("ex", status, 4, 2, 97.5f, 9.5f),
             log(ExerciseEntryState(status, "4", "2", "97.5", "9.5"))
         )
     }
@@ -55,11 +55,11 @@ class BuildLogInputTest {
     @Test
     fun asPlannedSavesThePlan() {
         val status = ExerciseLogStatus.COMPLETED_AS_PLANNED
-        assertEquals(ExerciseLogInput(7, status, 5, 3, 100f, 8f), log(ExerciseEntryState()))
+        assertEquals(ExerciseLogInput("ex", status, 5, 3, 100f, 8f), log(ExerciseEntryState()))
     }
 
     private fun savedLog(status: ExerciseLogStatus, sets: Int?, reps: Int?, weight: Float?, rpe: Float?) =
-        ExerciseLog(1, 1, 7, status, sets, reps, weight, rpe)
+        ExerciseLog("log", "post", "ex", status, sets, reps, weight, rpe)
 
     @Test
     fun editingWithoutChangesSavesTheSameLogInEitherUnit() {
@@ -72,7 +72,7 @@ class BuildLogInputTest {
         for (unit in WeightUnit.entries) for (log in logs) {
             assertEquals(
                 ExerciseLogInput(
-                    7, log.status, log.actualSets, log.actualReps, log.actualWeight, log.actualRpe
+                    "ex", log.status, log.actualSets, log.actualReps, log.actualWeight, log.actualRpe
                 ),
                 buildLogInput(planned, log.toEntryState(unit), unit)
             )

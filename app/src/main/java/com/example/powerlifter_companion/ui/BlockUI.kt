@@ -65,7 +65,6 @@ fun blockUi(
     val blockName by trainingViewModel.trainingBlockName.collectAsState()
     val blockLength by trainingViewModel.blockLength.collectAsState()
     val weeks by trainingViewModel.trainingWeeksInBlock.collectAsState(initial = emptyList())
-    val workouts by trainingViewModel.workoutsInTrainingWeek.collectAsState(initial = emptyList())
     val blockOverview by trainingViewModel.blockOverview.collectAsState()
     val workoutName by trainingViewModel.workoutName.collectAsState()
     val workoutNotes by trainingViewModel.workoutNotes.collectAsState()
@@ -84,9 +83,6 @@ fun blockUi(
     val exerciseNotes by trainingViewModel.exerciseNotes.collectAsState()
     val isAddingWorkout by trainingViewModel.isAddingWorkout.collectAsState()
     val loggedWorkout by trainingViewModel.loggedWorkoutForSelectedWorkout.collectAsState()
-    // Looked up directly by id (not via workoutsInTrainingWeek, which stays
-    // empty when a workout is opened from the block overview, since that
-    // flow never selects a training week) — see TrainingViewModel for why.
     val selectedWorkout by trainingViewModel.selectedWorkout.collectAsState()
     var isViewingCurrentWorkout by remember { mutableStateOf(false) }
     val isAddingExercise by trainingViewModel.isAddingExercise.collectAsState()
@@ -142,9 +138,8 @@ fun blockUi(
                         onDuplicateWorkout = { trainingViewModel.duplicateWorkout(it) },
                         onCopyWeek = { source, target -> trainingViewModel.copyWeek(source, target) },
                         onCopyWeekToEmptyWeeks = { trainingViewModel.copyWeekToEmptyWeeks(it) },
-                        onAddWorkoutClick = { weekId, currentWorkoutCount ->
+                        onAddWorkoutClick = { weekId ->
                             trainingViewModel.selectTrainingWeek(weekId)
-                            trainingViewModel.selectWorkoutNumberInWeek(currentWorkoutCount + 1)
                             trainingViewModel.startAddingWorkout()
                         },
                         onDeleteWorkout = { trainingViewModel.deleteWorkout(it) }
@@ -278,7 +273,7 @@ fun BlockListSection(
     onBlockNameChange: (String) -> Unit,
     onBlockLengthChange: (Int) -> Unit,
     onCreateBlock: () -> Unit,
-    onBlockSelected: (Long) -> Unit
+    onBlockSelected: (String) -> Unit
 ) {
     // The create form stays hidden until the user asks for it, so the block
     // name field can't be mistaken for a search box.
@@ -373,261 +368,6 @@ fun BlockListSection(
     }
 }
 
-@Composable
-fun SelectedBlockSection(
-    weeks: List<TrainingWeek>,
-    workouts: List<Workout>,
-    workoutName: String,
-    workoutNotes: String,
-    selectedWeekId: Long?,
-    isAddingWorkout: Boolean,
-    onBackClick: () -> Unit,
-    onWeekSelected: (Long) -> Unit,
-    onWorkoutSelected: (Long) -> Unit,
-    onWorkoutNumberSelected: (Int) -> Unit,
-    onAddWorkoutClick: () -> Unit,
-    onCancelAddWorkout: () -> Unit,
-    onWorkoutNameChange: (String) -> Unit,
-    onWorkoutNotesChange: (String) -> Unit,
-    onCreateWorkout: () -> Unit,
-    onDeleteWorkout: (Workout) -> Unit,
-    onDeleteWeek: (TrainingWeek) -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        IconButton(
-            onClick = onBackClick
-        ) {
-            Icon(
-                imageVector = Icons.Default.ArrowBack,
-                contentDescription = "Back",
-                tint = Color.White
-            )
-        }
-
-        Spacer(modifier = Modifier.width(4.dp))
-    }
-
-    Spacer(modifier = Modifier.height(20.dp))
-
-    Text(
-        text = "Select Week",
-        color = Color.White,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.Bold
-    )
-
-    Spacer(modifier = Modifier.height(10.dp))
-
-    weeks.forEach { week ->
-        WeekCard(
-            week = week,
-            isSelected = selectedWeekId == week.trainingWeekId,
-            onClick = { onWeekSelected(week.trainingWeekId) }
-        )
-    }
-
-    Spacer(modifier = Modifier.height(20.dp))
-
-    WeekWorkoutList(
-        workouts = workouts,
-        onAddWorkoutClick = onAddWorkoutClick,
-        onWorkoutSelected = onWorkoutSelected,
-        onDeleteWorkout = onDeleteWorkout
-    )
-
-    if (isAddingWorkout) {
-        Spacer(modifier = Modifier.height(20.dp))
-
-        OutlinedTextField(
-            value = workoutName,
-            onValueChange = onWorkoutNameChange,
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Workout name") },
-            singleLine = true
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        OutlinedTextField(
-            value = workoutNotes,
-            onValueChange = onWorkoutNotesChange,
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Workout notes") }
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Button(
-            onClick = onCreateWorkout,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = PrimaryRed,
-                contentColor = Color.White
-            )
-        ) {
-            Text("Save Workout")
-        }
-
-        Button(
-            onClick = onCancelAddWorkout,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color.DarkGray,
-                contentColor = Color.White
-            )
-        ) {
-            Text("Cancel")
-        }
-    }
-}
-
-@Composable
-fun WeekCard(
-    week: TrainingWeek,
-    isSelected: Boolean,
-    onClick: () -> Unit
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 6.dp)
-            .clickable { onClick() },
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isSelected) PrimaryRed else Color(0xFF1E1E1E).copy(alpha = 0.92f)
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(18.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Week ${week.weekNumber}",
-                color = Color.White,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-        }
-    }
-}
-
-
-@Composable
-fun WorkoutCard(
-    workout: Workout,
-    onClick: () -> Unit,
-    onDeleteClick: (() -> Unit)? = null
-) {
-    var showDeleteDialog by remember { mutableStateOf(false) }
-    var menuExpanded by remember { mutableStateOf(false) }
-
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 6.dp)
-            .clickable { onClick() },
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF151515).copy(alpha = 0.95f)
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(18.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top
-        ) {
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(
-                    text = workout.workoutName,
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-
-                if (workout.notes.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    Text(
-                        text = workout.notes,
-                        color = Color.White.copy(alpha = 0.7f)
-                    )
-                }
-            }
-
-            if (onDeleteClick != null) {
-                Box {
-                    IconButton(
-                        onClick = { menuExpanded = true }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.MoreVert,
-                            contentDescription = "Workout Options",
-                            tint = Color.White
-                        )
-                    }
-
-                    DropdownMenu(
-                        expanded = menuExpanded,
-                        onDismissRequest = { menuExpanded = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("Delete Workout") },
-                            onClick = {
-                                menuExpanded = false
-                                showDeleteDialog = true
-                            }
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    if (showDeleteDialog) {
-        AlertDialog(
-            onDismissRequest = { showDeleteDialog = false },
-            title = { Text("Delete Workout?") },
-            text = {
-                Text("Are you sure you want to delete ${workout.workoutName}?")
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onDeleteClick?.invoke()
-                        showDeleteDialog = false
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = PrimaryRed,
-                        contentColor = Color.White
-                    )
-                ) {
-                    Text("Delete")
-                }
-            },
-            dismissButton = {
-                Button(
-                    onClick = { showDeleteDialog = false }
-                ) {
-                    Text("Cancel")
-                }
-            }
-        )
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun blockHeader(){
@@ -644,47 +384,6 @@ fun blockHeader(){
             containerColor = Color.Transparent
         )
     )
-}
-
-@Composable
-fun WeekWorkoutList(
-    workouts: List<Workout>,
-    onAddWorkoutClick: () -> Unit,
-    onWorkoutSelected: (Long) -> Unit,
-    onDeleteWorkout: (Workout) -> Unit
-) {
-    Column {
-        Text(
-            text = "Workouts This Week",
-            color = Color.White,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        workouts.sortedBy { it.dayNumber }.forEachIndexed { index, workout ->
-            WorkoutCard(
-                workout = workout.copy(dayNumber = index + 1),
-                onClick = { onWorkoutSelected(workout.workoutId) },
-                onDeleteClick = { onDeleteWorkout(workout) }
-            )
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Button(
-            onClick = onAddWorkoutClick,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = PrimaryRed,
-                contentColor = Color.White
-            )
-        ) {
-            Text("+ Add Workout")
-        }
-    }
 }
 
 @Composable

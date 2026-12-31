@@ -19,8 +19,8 @@ import com.example.powerlifter_companion.ui.theme.PrimaryRed
 @Composable
 fun ExerciseSelector(
     exerciseDefinitions: List<ExerciseDefinition>,
-    selectedExerciseId: Long?,
-    onExerciseSelected: (Long) -> Unit
+    selectedExerciseId: String?,
+    onExerciseSelected: (String) -> Unit
 ) {
 
     Column {
@@ -45,11 +45,11 @@ fun ExerciseSelector(
                         .fillMaxWidth()
                         .padding(vertical = 4.dp)
                         .clickable {
-                            onExerciseSelected(exercise.exerciseDefinitionID.toLong())
+                            onExerciseSelected(exercise.exerciseDefinitionID)
                         },
                     colors = CardDefaults.cardColors(
                         containerColor =
-                            if (selectedExerciseId == exercise.exerciseDefinitionID.toLong())
+                            if (selectedExerciseId == exercise.exerciseDefinitionID)
                                 PrimaryRed
                             else
                                 Color.DarkGray

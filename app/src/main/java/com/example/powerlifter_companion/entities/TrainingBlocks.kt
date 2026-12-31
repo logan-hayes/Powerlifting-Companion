@@ -5,15 +5,30 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.example.powerlifter_companion.util.newId
 
-@Entity(tableName = "training_block")
+@Entity(
+    tableName = "training_block",
+    foreignKeys = [
+        ForeignKey(
+            entity = Users::class,
+            parentColumns = ["user_id"],
+            childColumns = ["user_id"],
+            onDelete = ForeignKey.CASCADE,
+            onUpdate = ForeignKey.CASCADE
+        )
+    ],
+    indices = [
+        Index(value = ["user_id"])
+    ]
+)
 data class TrainingBlocks(
 
-    @PrimaryKey(autoGenerate = true)
+    @PrimaryKey
     @ColumnInfo(name = "block_id")
-    val blockId: Long = 0,
+    val blockId: String = newId(),
     @ColumnInfo(name = "user_id")
-    val userId: Long,
+    val userId: String,
     @ColumnInfo(name = "blockName")
     val blockName: String,
     @ColumnInfo(name = "start_date")
@@ -22,6 +37,9 @@ data class TrainingBlocks(
     val createdAt: Long = System.currentTimeMillis(),
     @ColumnInfo(name = "updated_at")
     val updatedAt: Long = System.currentTimeMillis(),
+    // Set instead of removing the row; null means not deleted.
+    @ColumnInfo(name = "deleted_at")
+    val deletedAt: Long? = null,
     @ColumnInfo(name = "week_length")
     val weekLength: Int
 )

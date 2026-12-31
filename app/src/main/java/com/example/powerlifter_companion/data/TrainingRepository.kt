@@ -8,12 +8,14 @@ import com.example.powerlifter_companion.entities.PostWorkout
 import com.example.powerlifter_companion.entities.TrainingBlocks
 import com.example.powerlifter_companion.entities.TrainingWeek
 import com.example.powerlifter_companion.entities.Workout
+import com.example.powerlifter_companion.util.LOCAL_USER_ID
+import com.example.powerlifter_companion.util.newId
 
 // Input shape for completing a workout: one entry per exercise, carrying
 // what the user actually did (or that they skipped it). Kept in the data
 // layer so both the ViewModel and Repository share the same type.
 data class ExerciseLogInput(
-    val exerciseId: Int,
+    val exerciseId: String,
     val status: ExerciseLogStatus,
     val actualSets: Int?,
     val actualReps: Int?,
@@ -21,6 +23,13 @@ data class ExerciseLogInput(
     val actualRpe: Float?
 )
 
+/**
+ * Blocks, workouts and logs.
+ *
+ * Two rules keep these tables ready to sync: every change to a row also sets
+ * its updatedAt, and rows are marked with deletedAt instead of being removed
+ * (a removed row leaves nothing to tell other devices about).
+ */
 class TrainingRepository(
     private val db: AppDatabase,
     private val trainingBlocksDao: TrainingBlocksDao,
@@ -32,30 +41,22 @@ class TrainingRepository(
     private val exerciseLogDao: ExerciseLogDao
 ) {
 
+    // Single local user until real accounts exist.
+    private val userId = LOCAL_USER_ID
+
     // Block specific
-    fun getAllTrainingBlocks() =
-        trainingBlocksDao.getAllTrainingBlocks()
-
     fun getAllBlocks() =
-        trainingBlocksDao.getAllBlocks()
-
-    fun getBlockById(trainingBlockId: Long) =
-        trainingBlocksDao.getTrainingBlock(trainingBlockId)
-
-    suspend fun updateTrainingBlock(trainingBlock: TrainingBlocks) =
-        trainingBlocksDao.updateTrainingBlock(trainingBlock)
-
-    suspend fun deleteTrainingBlock(trainingBlock: TrainingBlocks) =
-        trainingBlocksDao.deleteTrainingBlock(trainingBlock)
+        trainingBlocksDao.getAllBlocks(userId)
 
     // Creates new trainingBlock and associated Weeks
-    suspend fun createTrainingBlock(trainingBlock: TrainingBlocks) {
-        val blockId = trainingBlocksDao.insertTrainingBlock(trainingBlock)
+    suspend fun createTrainingBlock(name: String, weekLength: Int) = db.withTransaction {
+        val block = TrainingBlocks(userId = userId, blockName = name, weekLength = weekLength)
+        trainingBlocksDao.insertTrainingBlock(block)
 
-        for (weekNumber in 1..trainingBlock.weekLength) {
+        for (weekNumber in 1..weekLength) {
             trainingWeekDao.insertTrainingWeek(
                 TrainingWeek(
-                    blockId = blockId,
+                    blockId = block.blockId,
                     weekNumber = weekNumber
                 )
             )
@@ -63,33 +64,35 @@ class TrainingRepository(
     }
 
     // Week specific
-    fun getWeeksInBlock(blockId: Long) =
+    fun getWeeksInBlock(blockId: String) =
         trainingWeekDao.getAllTrainingWeeksInBlock(blockId)
 
-    suspend fun getWeekById(trainingWeekId: Long) =
-        trainingWeekDao.getTrainingWeek(trainingWeekId)
-
-    suspend fun updateTrainingWeek(trainingWeek: TrainingWeek) =
-        trainingWeekDao.updateTrainingWeek(trainingWeek)
-
-    suspend fun deleteTrainingWeek(trainingWeek: TrainingWeek) =
-        trainingWeekDao.deleteTrainingWeek(trainingWeek)
-
     // Workout specific
-    fun getWorkoutsInWeek(trainingWeekId: Long) =
-        workoutDao.getAllWorkoutsInTrainingWeek(trainingWeekId)
-
-    fun getWorkoutById(workoutId: Long) =
+    fun getWorkoutById(workoutId: String) =
         workoutDao.getWorkoutById(workoutId)
 
-    suspend fun updateWorkout(workout: Workout) =
-        workoutDao.updateWorkout(workout)
+    // Adds an empty workout after the last one in the week.
+    suspend fun createWorkoutInWeek(trainingWeekId: String, name: String, notes: String) =
+        db.withTransaction {
+            workoutDao.insertWorkout(
+                Workout(
+                    trainingWeekId = trainingWeekId,
+                    workoutName = name,
+                    notes = notes,
+                    dayNumber = lastDayNumber(trainingWeekId) + 1
+                )
+            )
+        }
 
-    suspend fun deleteWorkout(workout: Workout) =
-        workoutDao.deleteWorkout(workout)
-
-    suspend fun createWorkoutInWeek(workout: Workout) =
-        workoutDao.insertWorkout(workout)
+    // The database only cascades real deletes, so everything inside the workout
+    // has to be marked here too.
+    suspend fun deleteWorkout(workout: Workout) = db.withTransaction {
+        val now = System.currentTimeMillis()
+        exerciseLogDao.markDeletedForWorkout(workout.workoutId, now)
+        postWorkoutDao.markDeletedForWorkout(workout.workoutId, now)
+        exerciseDao.markDeletedInWorkout(workout.workoutId, now)
+        workoutDao.markDeleted(workout.workoutId, now)
+    }
 
     // Copies a workout and all of its exercises into the same week, appended
     // after the last existing workout day.
@@ -102,7 +105,7 @@ class TrainingRepository(
 
     // Adds a copy of every workout in one week after whatever the other week
     // already has. Nothing in the target week is changed or removed.
-    suspend fun copyWeek(sourceWeekId: Long, targetWeekId: Long) = db.withTransaction {
+    suspend fun copyWeek(sourceWeekId: String, targetWeekId: String) = db.withTransaction {
         appendCopies(workoutDao.getWorkoutsInWeekOnce(sourceWeekId), targetWeekId)
     }
 
@@ -118,39 +121,48 @@ class TrainingRepository(
 
     // Copies the plan only: logs belong to the original workout and stay there.
     // Call inside a transaction so a failure can't leave half a week behind.
-    private suspend fun appendCopies(workouts: List<Workout>, targetWeekId: Long) {
-        val lastDay = workoutDao.getWorkoutsInWeekOnce(targetWeekId)
-            .maxOfOrNull { it.dayNumber } ?: 0
+    private suspend fun appendCopies(workouts: List<Workout>, targetWeekId: String) {
+        val now = System.currentTimeMillis()
+        val lastDay = lastDayNumber(targetWeekId)
 
         workouts.forEachIndexed { index, workout ->
-            val newWorkoutId = workoutDao.insertWorkout(
+            val newWorkoutId = newId()
+            workoutDao.insertWorkout(
                 workout.copy(
-                    workoutId = 0L,
+                    workoutId = newWorkoutId,
                     trainingWeekId = targetWeekId,
-                    dayNumber = lastDay + index + 1
+                    dayNumber = lastDay + index + 1,
+                    updatedAt = now
                 )
             )
             exerciseDao.getExercisesInWorkoutOnce(workout.workoutId).forEach { exercise ->
-                exerciseDao.insertExercise(exercise.copy(exerciseID = 0, workoutId = newWorkoutId))
+                exerciseDao.insertExercise(
+                    exercise.copy(exerciseID = newId(), workoutId = newWorkoutId, updatedAt = now)
+                )
             }
         }
     }
 
-    // Exercise Specific
-    suspend fun addExerciseToWorkout(exercise: Exercise) =
-        exerciseDao.insertExercise(exercise)
+    private suspend fun lastDayNumber(trainingWeekId: String): Int =
+        workoutDao.getWorkoutsInWeekOnce(trainingWeekId).maxOfOrNull { it.dayNumber } ?: 0
 
-    fun getExercisesInWorkout(workoutId: Long) =
+    // Exercise Specific
+
+    // Adds the exercise at the bottom of its workout; [Exercise.position] is set here.
+    suspend fun addExerciseToWorkout(exercise: Exercise) = db.withTransaction {
+        val lastPosition = exerciseDao.getExercisesInWorkoutOnce(exercise.workoutId)
+            .maxOfOrNull { it.position } ?: 0
+        exerciseDao.insertExercise(exercise.copy(position = lastPosition + 1))
+    }
+
+    fun getExercisesInWorkout(workoutId: String) =
         exerciseDao.getAllExercisesInWorkout(workoutId)
 
-    fun getExerciseById(exerciseId: Long) =
-        exerciseDao.getExerciseById(exerciseId)
-
-    suspend fun updateExercise(exercise: Exercise) =
-        exerciseDao.updateExercise(exercise)
-
-    suspend fun deleteExercise(exercise: Exercise) =
-        exerciseDao.deleteExercise(exercise)
+    suspend fun deleteExercise(exercise: Exercise) = db.withTransaction {
+        val now = System.currentTimeMillis()
+        exerciseLogDao.markDeletedForExercise(exercise.exerciseID, now)
+        exerciseDao.markDeleted(exercise.exerciseID, now)
+    }
 
     fun getAllExerciseDefinitions() =
         exerciseDefinitionDao.getAllExerciseDefinitions()
@@ -158,57 +170,62 @@ class TrainingRepository(
     // Block overview (continuous-scroll redesign): block-scoped reads so the
     // ViewModel can build one nested Week -> Workout -> Exercise structure
     // instead of requiring a week/workout to be selected first.
-    fun getWorkoutsInBlock(blockId: Long) =
+    fun getWorkoutsInBlock(blockId: String) =
         workoutDao.getAllWorkoutsInBlock(blockId)
 
-    fun getExercisesInBlock(blockId: Long) =
+    fun getExercisesInBlock(blockId: String) =
         exerciseDao.getAllExercisesInBlock(blockId)
 
     // Today's Workout completion flow: records one PostWorkout (workout-level
     // summary) plus one ExerciseLog per exercise (what actually happened).
-    fun getExerciseLogs(postWorkoutId: Int) =
+    fun getExerciseLogs(postWorkoutId: String) =
         exerciseLogDao.getExerciseLogsForPostWorkout(postWorkoutId)
 
-    fun getPostWorkoutForWorkout(workoutId: Long) =
+    fun getPostWorkoutForWorkout(workoutId: String) =
         postWorkoutDao.getPostWorkoutByWorkoutId(workoutId)
 
-    fun getPostWorkoutsInBlock(blockId: Long) =
+    fun getPostWorkoutsInBlock(blockId: String) =
         postWorkoutDao.getPostWorkoutsInBlock(blockId)
 
+    // Editing an existing log updates its rows in place, and keeps the date the
+    // workout was first completed so trends don't shift when a typo is fixed.
     suspend fun recordWorkoutCompletion(
-        workoutId: Long,
-        userId: Long,
+        workoutId: String,
         exerciseLogs: List<ExerciseLogInput>,
         overallStatus: ExerciseLogStatus
-    ) {
-        // Overwrite any previous log for this workout rather than stacking a
-        // duplicate PostWorkout row (its ExerciseLog children cascade-delete).
-        postWorkoutDao.deletePostWorkoutForWorkout(workoutId)
+    ) = db.withTransaction {
+        val now = System.currentTimeMillis()
+        val existing = postWorkoutDao.getPostWorkoutOnce(workoutId)
 
         // Passed in explicitly rather than derived from exerciseLogs.all { ... },
         // since that was vacuously true for a workout with zero exercises —
         // every empty-exercise completion silently recorded as "as planned."
         val completedAsPlanned = overallStatus == ExerciseLogStatus.COMPLETED_AS_PLANNED
 
-        val postWorkoutId = postWorkoutDao.insertPostWorkout(
-            PostWorkout(
+        val postWorkout = existing?.copy(completedAsPlanned = completedAsPlanned, updatedAt = now)
+            ?: PostWorkout(
                 workoutId = workoutId,
                 userId = userId,
-                completedTimeStamp = System.currentTimeMillis(),
-                completedAsPlanned = completedAsPlanned
+                completedTimeStamp = now,
+                completedAsPlanned = completedAsPlanned,
+                updatedAt = now
             )
-        )
+        postWorkoutDao.savePostWorkout(postWorkout)
 
-        exerciseLogDao.insertExerciseLogs(
+        val existingLogIds = exerciseLogDao.getExerciseLogsOnce(postWorkout.postWorkoutId)
+            .associate { it.exerciseId to it.exerciseLogId }
+        exerciseLogDao.saveExerciseLogs(
             exerciseLogs.map { input ->
                 ExerciseLog(
-                    postWorkoutId = postWorkoutId.toInt(),
+                    exerciseLogId = existingLogIds[input.exerciseId] ?: newId(),
+                    postWorkoutId = postWorkout.postWorkoutId,
                     exerciseId = input.exerciseId,
                     status = input.status,
                     actualSets = input.actualSets,
                     actualReps = input.actualReps,
                     actualWeight = input.actualWeight,
-                    actualRpe = input.actualRpe
+                    actualRpe = input.actualRpe,
+                    updatedAt = now
                 )
             }
         )

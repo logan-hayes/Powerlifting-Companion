@@ -1,11 +1,8 @@
 package com.example.powerlifter_companion.data
 
 import androidx.room.Dao
-import androidx.room.Delete
 import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.Query
-import androidx.room.Update
 import com.example.powerlifter_companion.entities.Exercise
 import kotlinx.coroutines.flow.Flow
 
@@ -18,30 +15,38 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface ExerciseDao {
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert
     suspend fun insertExercise(exercise: Exercise)
 
-    @Update
-    suspend fun updateExercise(exercise: Exercise)
+    @Query("UPDATE exercise SET deleted_at = :now, updated_at = :now WHERE exerciseID = :exerciseId")
+    suspend fun markDeleted(exerciseId: String, now: Long)
 
-    @Delete
-    suspend fun deleteExercise(exercise: Exercise)
+    @Query(
+        """
+        UPDATE exercise SET deleted_at = :now, updated_at = :now
+        WHERE workout_id = :workoutId AND deleted_at IS NULL
+        """
+    )
+    suspend fun markDeletedInWorkout(workoutId: String, now: Long)
 
-    @Query("SELECT * FROM exercise ORDER BY exerciseID ASC")
-    fun getAllExercises(): Flow<List<Exercise>>
-
-    @Query("SELECT * FROM exercise WHERE exercise_definition = :definitionId")
-    fun getExerciseByDefinitionId(definitionId: Int): Flow<List<Exercise>>
-
-    @Query("SELECT * FROM exercise WHERE workout_id = :workoutId")
-    fun getAllExercisesInWorkout(workoutId: Long): Flow<List<Exercise>>
+    @Query(
+        """
+        SELECT * FROM exercise
+        WHERE workout_id = :workoutId AND deleted_at IS NULL
+        ORDER BY position ASC
+        """
+    )
+    fun getAllExercisesInWorkout(workoutId: String): Flow<List<Exercise>>
 
     // One-time read for use inside a transaction.
-    @Query("SELECT * FROM exercise WHERE workout_id = :workoutId ORDER BY exerciseID ASC")
-    suspend fun getExercisesInWorkoutOnce(workoutId: Long): List<Exercise>
-
-    @Query("SELECT * FROM exercise WHERE exerciseId = :exerciseId")
-    fun getExerciseById(exerciseId: Long): Flow<Exercise?>
+    @Query(
+        """
+        SELECT * FROM exercise
+        WHERE workout_id = :workoutId AND deleted_at IS NULL
+        ORDER BY position ASC
+        """
+    )
+    suspend fun getExercisesInWorkoutOnce(workoutId: String): List<Exercise>
 
     // Added for the block overview redesign: every exercise in a block, joined
     // through workout -> training_week since Exercise only stores workout_id.
@@ -50,8 +55,9 @@ interface ExerciseDao {
         SELECT exercise.* FROM exercise
         INNER JOIN workout ON exercise.workout_id = workout.workout_id
         INNER JOIN training_week ON workout.training_week_id = training_week.training_week_id
-        WHERE training_week.block_id = :blockId
+        WHERE training_week.block_id = :blockId AND exercise.deleted_at IS NULL
+        ORDER BY exercise.position ASC
         """
     )
-    fun getAllExercisesInBlock(blockId: Long): Flow<List<Exercise>>
+    fun getAllExercisesInBlock(blockId: String): Flow<List<Exercise>>
 }

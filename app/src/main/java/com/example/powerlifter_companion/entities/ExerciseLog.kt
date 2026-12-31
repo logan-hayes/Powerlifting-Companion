@@ -5,6 +5,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.example.powerlifter_companion.util.newId
 
 /**
  * The structured exercise-level deviation record the earlier data-model
@@ -35,17 +36,22 @@ import androidx.room.PrimaryKey
     ]
 )
 data class ExerciseLog(
-    @PrimaryKey(autoGenerate = true)
+    @PrimaryKey
     @ColumnInfo(name = "exercise_log_id")
-    val exerciseLogId: Int = 0,
+    val exerciseLogId: String = newId(),
     @ColumnInfo(name = "post_workout_id")
-    val postWorkoutId: Int,
+    val postWorkoutId: String,
     @ColumnInfo(name = "exercise_id")
-    val exerciseId: Int,
+    val exerciseId: String,
     val status: ExerciseLogStatus,
     val actualSets: Int? = null,
     val actualReps: Int? = null,
     // Kilograms; see util/WeightUnit.
     val actualWeight: Float? = null,
-    val actualRpe: Float? = null
+    val actualRpe: Float? = null,
+    @ColumnInfo(name = "updated_at")
+    val updatedAt: Long = System.currentTimeMillis(),
+    // Set instead of removing the row; null means not deleted.
+    @ColumnInfo(name = "deleted_at")
+    val deletedAt: Long? = null
 )

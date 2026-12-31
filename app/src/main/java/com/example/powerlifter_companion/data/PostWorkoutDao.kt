@@ -1,33 +1,44 @@
 package com.example.powerlifter_companion.data
 
 import androidx.room.Dao
-import androidx.room.Delete
-import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 import com.example.powerlifter_companion.entities.PostWorkout
 
 @Dao
 interface PostWorkoutDao {
 
-    // Returns the generated post_workout_id so the caller can link
-    // ExerciseLog rows to this PostWorkout.
-    @Insert
-    suspend fun insertPostWorkout(postWorkout: PostWorkout): Long
+    @Upsert
+    suspend fun savePostWorkout(postWorkout: PostWorkout)
 
-    @Delete
-    suspend fun deletePostWorkout(postWorkout: PostWorkout)
+    @Query(
+        """
+        UPDATE post_workout SET deleted_at = :now, updated_at = :now
+        WHERE workout_id = :workoutId AND deleted_at IS NULL
+        """
+    )
+    suspend fun markDeletedForWorkout(workoutId: String, now: Long)
 
-    @Query("DELETE FROM post_workout WHERE post_workout_id = :postWorkoutId")
-    suspend fun deletePostWorkoutById(postWorkoutId: Int)
+    // LIMIT 1: two devices could each log the same workout before syncing.
+    @Query(
+        """
+        SELECT * FROM post_workout
+        WHERE workout_id = :workoutId AND deleted_at IS NULL
+        ORDER BY completedTimeStamp DESC LIMIT 1
+        """
+    )
+    fun getPostWorkoutByWorkoutId(workoutId: String): Flow<PostWorkout?>
 
-    @Query("SELECT * FROM post_workout WHERE workout_id = :workoutId")
-    fun getPostWorkoutByWorkoutId(workoutId: Long): Flow<PostWorkout?>
-
-    // Lets a re-completion overwrite the previous log instead of stacking a
-    // duplicate row (ExerciseLog rows cascade-delete with it).
-    @Query("DELETE FROM post_workout WHERE workout_id = :workoutId")
-    suspend fun deletePostWorkoutForWorkout(workoutId: Long)
+    // One-time read for use inside a transaction.
+    @Query(
+        """
+        SELECT * FROM post_workout
+        WHERE workout_id = :workoutId AND deleted_at IS NULL
+        ORDER BY completedTimeStamp DESC LIMIT 1
+        """
+    )
+    suspend fun getPostWorkoutOnce(workoutId: String): PostWorkout?
 
     // Block-scoped read so the overview can show a completed badge per workout.
     @Query(
@@ -35,8 +46,9 @@ interface PostWorkoutDao {
         SELECT post_workout.* FROM post_workout
         INNER JOIN workout ON post_workout.workout_id = workout.workout_id
         INNER JOIN training_week ON workout.training_week_id = training_week.training_week_id
-        WHERE training_week.block_id = :blockId
+        WHERE training_week.block_id = :blockId AND post_workout.deleted_at IS NULL
+        ORDER BY post_workout.completedTimeStamp DESC
         """
     )
-    fun getPostWorkoutsInBlock(blockId: Long): Flow<List<PostWorkout>>
+    fun getPostWorkoutsInBlock(blockId: String): Flow<List<PostWorkout>>
 }

@@ -6,16 +6,17 @@ import com.example.powerlifter_companion.entities.BodyMetricType
 import com.example.powerlifter_companion.entities.Sex
 import com.example.powerlifter_companion.entities.UserSettings
 import com.example.powerlifter_companion.entities.Users
+import com.example.powerlifter_companion.util.LOCAL_USER_ID
 import com.example.powerlifter_companion.util.StrengthMath
 import com.example.powerlifter_companion.util.WeightUnit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 
-/** The three lifts that make up a total. [definitionName] matches ExerciseSeedData. */
-enum class CompetitionLift(val label: String, val definitionName: String) {
-    SQUAT("Squat", "Squat"),
-    BENCH("Bench press", "Bench Press"),
-    DEADLIFT("Deadlift", "Deadlift")
+/** The three lifts that make up a total. [definitionId] is the built-in exercise's fixed id. */
+enum class CompetitionLift(val label: String, val definitionId: String) {
+    SQUAT("Squat", ExerciseSeedData.SQUAT_ID),
+    BENCH("Bench press", ExerciseSeedData.BENCH_PRESS_ID),
+    DEADLIFT("Deadlift", ExerciseSeedData.DEADLIFT_ID)
 }
 
 /** Everything the app knows about the lifter. Weights are kilograms. */
@@ -62,7 +63,7 @@ class ProfileRepository(private val db: AppDatabase) {
     private val definitionsDao = db.exerciseDefinitionDao()
 
     // Single local user until real accounts exist.
-    private val userId = 1L
+    private val userId = LOCAL_USER_ID
 
     /**
      * Creates the rows everything else has foreign keys to. Must finish before
@@ -70,13 +71,11 @@ class ProfileRepository(private val db: AppDatabase) {
      * emits a profile.
      */
     suspend fun prepareDatabase() = db.withTransaction {
-        if (definitionsDao.getExerciseDefinitionCount() == 0) {
-            definitionsDao.insertExerciseDefinitionList(ExerciseSeedData.defaultExercises)
-        }
+        definitionsDao.insertMissing(ExerciseSeedData.defaultExercises)
         if (usersDao.getUserById(userId) == null) {
             usersDao.insertUser(Users(userId = userId, name = "", email = null))
         }
-        if (settingsDao.getCurrentUserSettings() == null) {
+        if (settingsDao.getUserSettingsOnce(userId) == null) {
             settingsDao.insertUserSettings(
                 UserSettings(userId = userId, notificationPreferences = false)
             )
@@ -88,19 +87,15 @@ class ProfileRepository(private val db: AppDatabase) {
         usersDao.observeUser(userId),
         settingsDao.getUserSettings(userId),
         metricsDao.getMetricHistory(userId, BodyMetricType.BODYWEIGHT),
-        metricsDao.getMetricHistory(userId, BodyMetricType.ESTIMATED_ONE_REP_MAX),
-        definitionsDao.getAllExerciseDefinitions()
-    ) { user, settings, bodyweights, maxes, definitions ->
+        metricsDao.getMetricHistory(userId, BodyMetricType.ESTIMATED_ONE_REP_MAX)
+    ) { user, settings, bodyweights, maxes ->
         if (user == null || settings == null) return@combine null
 
         // History is ordered oldest first, so the last entry per lift is current.
         val latestMaxByDefinition = maxes.associate { it.exerciseDefinitionId to it.value }
         val oneRepMaxes = buildMap {
             for (lift in CompetitionLift.entries) {
-                val definition = definitions.firstOrNull {
-                    !it.isCustom && it.name == lift.definitionName
-                } ?: continue
-                latestMaxByDefinition[definition.exerciseDefinitionID]?.let { put(lift, it) }
+                latestMaxByDefinition[lift.definitionId]?.let { put(lift, it) }
             }
         }
 
@@ -121,14 +116,19 @@ class ProfileRepository(private val db: AppDatabase) {
         setUnit(input.unit)
         logBodyweight(input.bodyweightKg)
         logOneRepMaxes(input.oneRepMaxKg)
-        usersDao.updateUser(
-            user.copy(sex = input.sex, onboardingCompletedAt = System.currentTimeMillis())
-        )
+        updateUser {
+            it.copy(sex = input.sex, onboardingCompletedAt = System.currentTimeMillis())
+        }
     }
 
     suspend fun setUnit(unit: WeightUnit) = db.withTransaction {
-        val settings = checkNotNull(settingsDao.getCurrentUserSettings())
-        settingsDao.updateUserSettings(settings.copy(lbsView = unit == WeightUnit.LB))
+        val settings = checkNotNull(settingsDao.getUserSettingsOnce(userId))
+        settingsDao.updateUserSettings(
+            settings.copy(
+                lbsView = unit == WeightUnit.LB,
+                updatedAt = System.currentTimeMillis()
+            )
+        )
     }
 
     suspend fun setSex(sex: Sex) = updateUser { it.copy(sex = sex) }
@@ -150,9 +150,7 @@ class ProfileRepository(private val db: AppDatabase) {
                 BodyMetricLog(
                     userId = userId,
                     metricType = BodyMetricType.ESTIMATED_ONE_REP_MAX,
-                    exerciseDefinitionId = checkNotNull(
-                        definitionsDao.getBuiltInDefinitionId(lift.definitionName)
-                    ),
+                    exerciseDefinitionId = lift.definitionId,
                     value = kg
                 )
             )
@@ -162,10 +160,11 @@ class ProfileRepository(private val db: AppDatabase) {
     fun getBodyweightHistory(): Flow<List<BodyMetricLog>> =
         metricsDao.getMetricHistory(userId, BodyMetricType.BODYWEIGHT)
 
-    fun getOneRepMaxHistory(exerciseDefinitionId: Int): Flow<List<BodyMetricLog>> =
-        metricsDao.getOneRepMaxHistory(userId, exerciseDefinitionId)
+    fun getOneRepMaxHistory(lift: CompetitionLift): Flow<List<BodyMetricLog>> =
+        metricsDao.getOneRepMaxHistory(userId, lift.definitionId)
 
     private suspend fun updateUser(change: (Users) -> Users) = db.withTransaction {
-        usersDao.updateUser(change(checkNotNull(usersDao.getUserById(userId))))
+        val user = checkNotNull(usersDao.getUserById(userId))
+        usersDao.updateUser(change(user).copy(updatedAt = System.currentTimeMillis()))
     }
 }

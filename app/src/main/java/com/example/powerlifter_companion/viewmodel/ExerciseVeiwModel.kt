@@ -74,7 +74,7 @@ class ExerciseViewModel(
 
     fun seedExercises() {
         viewModelScope.launch {
-            repository.seedExercisesIfEmpty()
+            repository.seedMissingExercises()
         }
     }
 

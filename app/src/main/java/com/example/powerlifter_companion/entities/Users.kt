@@ -8,9 +8,9 @@ import androidx.room.PrimaryKey
 )
 data class Users(
 
-    @PrimaryKey(autoGenerate = true)
+    @PrimaryKey
     @ColumnInfo(name = "user_id")
-    val userId: Long = 0,
+    val userId: String,
     val name: String,
     val email: String?,
 
@@ -23,5 +23,8 @@ data class Users(
 
     // Null means onboarding still has to run.
     @ColumnInfo(name = "onboarding_completed_at")
-    val onboardingCompletedAt: Long? = null
+    val onboardingCompletedAt: Long? = null,
+
+    @ColumnInfo(name = "updated_at")
+    val updatedAt: Long = System.currentTimeMillis()
 )

@@ -42,7 +42,7 @@ fun WorkoutDetailSection(
     workoutName: String,
     exercises: List<Exercise>,
     exerciseDefinitions: List<ExerciseDefinition>,
-    selectedExerciseId: Long?,
+    selectedExerciseId: String?,
     sets: Int?,
     reps: Int?,
     weight: Float?, // kilograms
@@ -50,7 +50,7 @@ fun WorkoutDetailSection(
     notes: String,
     isAddingExercise: Boolean,
     onBackClick: () -> Unit,
-    onExerciseSelected: (Long) -> Unit,
+    onExerciseSelected: (String) -> Unit,
     onSetsChange: (Int?) -> Unit,
     onRepsChange: (Int?) -> Unit,
     onWeightChange: (Float?) -> Unit,

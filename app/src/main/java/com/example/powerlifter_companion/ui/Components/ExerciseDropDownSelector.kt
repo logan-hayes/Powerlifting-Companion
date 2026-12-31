@@ -39,17 +39,18 @@ private fun String.prettyEnumName(): String =
 @Composable
 fun ExerciseDropdownSelector(
     exerciseDefinitions: List<ExerciseDefinition>,
-    selectedExerciseId: Long?,
+    selectedExerciseId: String?,
     selectedCategories: Set<ExerciseCategory>,
     selectedMuscleGroups: Set<MuscleGroup>,
     onCategoriesChange: (Set<ExerciseCategory>) -> Unit,
     onMuscleGroupsChange: (Set<MuscleGroup>) -> Unit,
-    onExerciseSelected: (Long) -> Unit
+    onExerciseSelected: (String) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
     var filterExpanded by remember { mutableStateOf(false) }
 
     val filteredExercises = exerciseDefinitions
+        .filter { it.deletedAt == null }
         .filter {
             selectedCategories.isEmpty() || it.category in selectedCategories
         }
@@ -60,7 +61,7 @@ fun ExerciseDropdownSelector(
 
     val selectedExerciseName =
         exerciseDefinitions.firstOrNull {
-            it.exerciseDefinitionID.toLong() == selectedExerciseId
+            it.exerciseDefinitionID == selectedExerciseId
         }?.name ?: "Select Exercise"
 
     Column {
@@ -158,7 +159,7 @@ fun ExerciseDropdownSelector(
                 DropdownMenuItem(
                     text = { Text(exercise.name) },
                     onClick = {
-                        onExerciseSelected(exercise.exerciseDefinitionID.toLong())
+                        onExerciseSelected(exercise.exerciseDefinitionID)
                         expanded = false
                     }
                 )

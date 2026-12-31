@@ -27,13 +27,8 @@ class ExerciseRepository(
         exerciseDefinitionDao.insertExerciseDefinition(exercise)
 
     suspend fun deleteExerciseDefinition(exercise: ExerciseDefinition) =
-        exerciseDefinitionDao.deleteExerciseDefinition(exercise)
+        exerciseDefinitionDao.markDeleted(exercise.exerciseDefinitionID, System.currentTimeMillis())
 
-    suspend fun seedExercisesIfEmpty() {
-        if (exerciseDefinitionDao.getExerciseDefinitionCount() == 0) {
-            exerciseDefinitionDao.insertExerciseDefinitionList(
-                ExerciseSeedData.defaultExercises
-            )
-        }
-    }
+    suspend fun seedMissingExercises() =
+        exerciseDefinitionDao.insertMissing(ExerciseSeedData.defaultExercises)
 }
