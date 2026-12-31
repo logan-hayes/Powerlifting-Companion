@@ -51,18 +51,58 @@ import com.example.powerlifter_companion.entities.PostWorkout
 import com.example.powerlifter_companion.ui.Components.LocalWeightUnit
 import com.example.powerlifter_companion.ui.theme.BackgroundGray
 import com.example.powerlifter_companion.ui.theme.PrimaryRed
+import com.example.powerlifter_companion.util.WeightUnit
 
-private data class ExerciseEntryState(
+internal data class ExerciseEntryState(
     val status: ExerciseLogStatus = ExerciseLogStatus.COMPLETED_AS_PLANNED,
+    val actualSets: String = "",
     val actualReps: String = "",
     val actualWeight: String = "",
     val actualRpe: String = ""
 )
 
 /**
+ * What gets saved for one exercise. A field left blank on a modified exercise
+ * means "same as planned". A skipped exercise saves no numbers at all, so work
+ * that never happened can't be counted in volume or 1RM estimates.
+ */
+internal fun buildLogInput(
+    exercise: Exercise,
+    entry: ExerciseEntryState,
+    unit: WeightUnit
+): ExerciseLogInput = when (entry.status) {
+    ExerciseLogStatus.SKIPPED -> ExerciseLogInput(
+        exerciseId = exercise.exerciseID,
+        status = entry.status,
+        actualSets = null,
+        actualReps = null,
+        actualWeight = null,
+        actualRpe = null
+    )
+
+    ExerciseLogStatus.COMPLETED_AS_PLANNED -> ExerciseLogInput(
+        exerciseId = exercise.exerciseID,
+        status = entry.status,
+        actualSets = exercise.sets,
+        actualReps = exercise.reps,
+        actualWeight = exercise.weight,
+        actualRpe = exercise.rpe
+    )
+
+    ExerciseLogStatus.MODIFIED -> ExerciseLogInput(
+        exerciseId = exercise.exerciseID,
+        status = entry.status,
+        actualSets = entry.actualSets.toIntOrNull() ?: exercise.sets,
+        actualReps = entry.actualReps.toIntOrNull() ?: exercise.reps,
+        actualWeight = unit.parseToKg(entry.actualWeight) ?: exercise.weight,
+        actualRpe = entry.actualRpe.toFloatOrNull() ?: exercise.rpe
+    )
+}
+
+/**
  * Today's Workout completion flow: for each planned exercise the user marks
  * it As Planned / Modified / Skipped. Modified reveals editable actual
- * reps/weight/RPE (exercise-level, no per-set logging per the requirements).
+ * sets/reps/weight/RPE (exercise-level, no per-set logging per the requirements).
  * "Complete Workout" builds one ExerciseLogInput per exercise and hands the
  * whole list back to the caller to persist.
  */
@@ -193,19 +233,7 @@ fun CurrentWorkoutScreen(
             onClick = {
                 val logs = exercises.map { exercise ->
                     val entry = entryStates[exercise.exerciseID] ?: ExerciseEntryState()
-                    val isModified = entry.status == ExerciseLogStatus.MODIFIED
-
-                    ExerciseLogInput(
-                        exerciseId = exercise.exerciseID,
-                        status = entry.status,
-                        actualSets = exercise.sets,
-                        actualReps = if (isModified) entry.actualReps.toIntOrNull() ?: exercise.reps
-                            else exercise.reps,
-                        actualWeight = if (isModified) unit.parseToKg(entry.actualWeight) ?: exercise.weight
-                            else exercise.weight,
-                        actualRpe = if (isModified) entry.actualRpe.toFloatOrNull() ?: exercise.rpe
-                            else exercise.rpe
-                    )
+                    buildLogInput(exercise, entry, unit)
                 }
                 val overallStatus = when {
                     exercises.isEmpty() -> workoutLevelStatus
@@ -339,6 +367,17 @@ private fun CurrentWorkoutExerciseCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     OutlinedTextField(
+                        value = entry.actualSets,
+                        onValueChange = { input ->
+                            onEntryChange(entry.copy(actualSets = input.filter(Char::isDigit)))
+                        },
+                        modifier = Modifier.weight(1f),
+                        label = { Text("Sets") },
+                        placeholder = { Text(plannedSets) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
                         value = entry.actualReps,
                         onValueChange = { onEntryChange(entry.copy(actualReps = it)) },
                         modifier = Modifier.weight(1f),
@@ -347,6 +386,15 @@ private fun CurrentWorkoutExerciseCard(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true
                     )
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // Two rows of two: four fields across are too narrow on a phone.
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     OutlinedTextField(
                         value = entry.actualWeight,
                         onValueChange = { onEntryChange(entry.copy(actualWeight = it)) },
