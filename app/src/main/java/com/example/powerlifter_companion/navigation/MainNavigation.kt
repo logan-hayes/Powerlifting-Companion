@@ -33,6 +33,7 @@ fun Scaffolding(profile: LifterProfile, profileViewModel: ProfileViewModel) {
 
         TrainingViewModel(
             TrainingRepository(
+                db = db,
                 trainingBlocksDao = db.trainingBlocksDao(),
                 trainingWeekDao = db.trainingWeekDao(),
                 workoutDao = db.workoutDao(),

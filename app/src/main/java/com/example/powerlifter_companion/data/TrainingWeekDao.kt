@@ -27,6 +27,10 @@ interface TrainingWeekDao {
     @Query("SELECT * FROM training_week WHERE block_id = :trainingBlockId")
     fun getAllTrainingWeeksInBlock(trainingBlockId: Long): Flow<List<TrainingWeek>>
 
+    // One-time read for use inside a transaction.
+    @Query("SELECT * FROM training_week WHERE block_id = :trainingBlockId ORDER BY week_number ASC")
+    suspend fun getWeeksInBlockOnce(trainingBlockId: Long): List<TrainingWeek>
+
     @Query("DELETE FROM training_week WHERE block_id = :trainingBlockId")
     suspend fun deleteWeeksForBlock(trainingBlockId: Long): Int
 }

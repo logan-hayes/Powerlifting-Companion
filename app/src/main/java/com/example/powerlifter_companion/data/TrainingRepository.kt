@@ -1,5 +1,6 @@
 package com.example.powerlifter_companion.data
 
+import androidx.room.withTransaction
 import com.example.powerlifter_companion.entities.Exercise
 import com.example.powerlifter_companion.entities.ExerciseLog
 import com.example.powerlifter_companion.entities.ExerciseLogStatus
@@ -7,7 +8,6 @@ import com.example.powerlifter_companion.entities.PostWorkout
 import com.example.powerlifter_companion.entities.TrainingBlocks
 import com.example.powerlifter_companion.entities.TrainingWeek
 import com.example.powerlifter_companion.entities.Workout
-import kotlinx.coroutines.flow.first
 
 // Input shape for completing a workout: one entry per exercise, carrying
 // what the user actually did (or that they skipped it). Kept in the data
@@ -22,6 +22,7 @@ data class ExerciseLogInput(
 )
 
 class TrainingRepository(
+    private val db: AppDatabase,
     private val trainingBlocksDao: TrainingBlocksDao,
     private val trainingWeekDao: TrainingWeekDao,
     private val workoutDao: WorkoutDao,
@@ -92,22 +93,46 @@ class TrainingRepository(
 
     // Copies a workout and all of its exercises into the same week, appended
     // after the last existing workout day.
-    suspend fun duplicateWorkout(workout: Workout) {
-        val exercises = exerciseDao.getAllExercisesInWorkout(workout.workoutId).first()
-        val workoutsInWeek = workoutDao.getAllWorkoutsInTrainingWeek(workout.trainingWeekId).first()
-
-        val newWorkoutId = workoutDao.insertWorkout(
-            workout.copy(
-                workoutId = 0L,
-                workoutName = "${workout.workoutName} (copy)",
-                dayNumber = (workoutsInWeek.maxOfOrNull { it.dayNumber } ?: 0) + 1
-            )
+    suspend fun duplicateWorkout(workout: Workout) = db.withTransaction {
+        appendCopies(
+            workouts = listOf(workout.copy(workoutName = "${workout.workoutName} (copy)")),
+            targetWeekId = workout.trainingWeekId
         )
+    }
 
-        exercises.forEach { exercise ->
-            exerciseDao.insertExercise(
-                exercise.copy(exerciseID = 0, workoutId = newWorkoutId)
+    // Adds a copy of every workout in one week after whatever the other week
+    // already has. Nothing in the target week is changed or removed.
+    suspend fun copyWeek(sourceWeekId: Long, targetWeekId: Long) = db.withTransaction {
+        appendCopies(workoutDao.getWorkoutsInWeekOnce(sourceWeekId), targetWeekId)
+    }
+
+    // Copies one week into every week of its block that has no workouts yet.
+    suspend fun copyWeekToEmptyWeeks(sourceWeek: TrainingWeek) = db.withTransaction {
+        val workouts = workoutDao.getWorkoutsInWeekOnce(sourceWeek.trainingWeekId)
+        for (week in trainingWeekDao.getWeeksInBlockOnce(sourceWeek.blockId)) {
+            if (workoutDao.getWorkoutsInWeekOnce(week.trainingWeekId).isEmpty()) {
+                appendCopies(workouts, week.trainingWeekId)
+            }
+        }
+    }
+
+    // Copies the plan only: logs belong to the original workout and stay there.
+    // Call inside a transaction so a failure can't leave half a week behind.
+    private suspend fun appendCopies(workouts: List<Workout>, targetWeekId: Long) {
+        val lastDay = workoutDao.getWorkoutsInWeekOnce(targetWeekId)
+            .maxOfOrNull { it.dayNumber } ?: 0
+
+        workouts.forEachIndexed { index, workout ->
+            val newWorkoutId = workoutDao.insertWorkout(
+                workout.copy(
+                    workoutId = 0L,
+                    trainingWeekId = targetWeekId,
+                    dayNumber = lastDay + index + 1
+                )
             )
+            exerciseDao.getExercisesInWorkoutOnce(workout.workoutId).forEach { exercise ->
+                exerciseDao.insertExercise(exercise.copy(exerciseID = 0, workoutId = newWorkoutId))
+            }
         }
     }
 

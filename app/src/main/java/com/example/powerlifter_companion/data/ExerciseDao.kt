@@ -36,6 +36,10 @@ interface ExerciseDao {
     @Query("SELECT * FROM exercise WHERE workout_id = :workoutId")
     fun getAllExercisesInWorkout(workoutId: Long): Flow<List<Exercise>>
 
+    // One-time read for use inside a transaction.
+    @Query("SELECT * FROM exercise WHERE workout_id = :workoutId ORDER BY exerciseID ASC")
+    suspend fun getExercisesInWorkoutOnce(workoutId: Long): List<Exercise>
+
     @Query("SELECT * FROM exercise WHERE exerciseId = :exerciseId")
     fun getExerciseById(exerciseId: Long): Flow<Exercise?>
 

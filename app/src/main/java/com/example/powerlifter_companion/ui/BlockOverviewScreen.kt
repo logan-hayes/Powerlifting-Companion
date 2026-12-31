@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
@@ -38,6 +39,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,6 +55,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.powerlifter_companion.entities.Exercise
 import com.example.powerlifter_companion.entities.ExerciseDefinition
+import com.example.powerlifter_companion.entities.TrainingWeek
 import com.example.powerlifter_companion.entities.Workout
 import com.example.powerlifter_companion.ui.Components.LocalWeightUnit
 import com.example.powerlifter_companion.ui.theme.BackgroundGray
@@ -74,6 +77,8 @@ fun BlockOverviewScreen(
     onStartWorkout: (Workout) -> Unit,
     onEditWorkout: (Workout) -> Unit,
     onDuplicateWorkout: (Workout) -> Unit,
+    onCopyWeek: (source: TrainingWeek, target: TrainingWeek) -> Unit,
+    onCopyWeekToEmptyWeeks: (source: TrainingWeek) -> Unit,
     onAddWorkoutClick: (weekId: Long, currentWorkoutCount: Int) -> Unit,
     onDeleteWorkout: (Workout) -> Unit
 ) {
@@ -138,7 +143,16 @@ fun BlockOverviewScreen(
             items(overview, key = { it.week.trainingWeekId }) { weekWithWorkouts ->
                 WeekSection(
                     weekWithWorkouts = weekWithWorkouts,
+                    otherWeeks = overview.filter { it.week != weekWithWorkouts.week },
                     exerciseDefinitions = exerciseDefinitions,
+                    onCopyTo = { target ->
+                        onCopyWeek(weekWithWorkouts.week, target)
+                        // Jump to the week that just changed.
+                        scope.launch {
+                            listState.animateScrollToItem(overview.indexOfFirst { it.week == target })
+                        }
+                    },
+                    onCopyToEmptyWeeks = { onCopyWeekToEmptyWeeks(weekWithWorkouts.week) },
                     onStartWorkout = onStartWorkout,
                     onEditWorkout = onEditWorkout,
                     onDuplicateWorkout = onDuplicateWorkout,
@@ -172,7 +186,10 @@ private fun WeekChip(label: String, onClick: () -> Unit) {
 @Composable
 private fun WeekSection(
     weekWithWorkouts: TrainingViewModel.WeekWithWorkouts,
+    otherWeeks: List<TrainingViewModel.WeekWithWorkouts>,
     exerciseDefinitions: List<ExerciseDefinition>,
+    onCopyTo: (TrainingWeek) -> Unit,
+    onCopyToEmptyWeeks: () -> Unit,
     onStartWorkout: (Workout) -> Unit,
     onEditWorkout: (Workout) -> Unit,
     onDuplicateWorkout: (Workout) -> Unit,
@@ -180,12 +197,26 @@ private fun WeekSection(
     onDeleteWorkout: (Workout) -> Unit
 ) {
     Column {
-        Text(
-            text = "Week ${weekWithWorkouts.week.weekNumber}",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = Color.White
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Week ${weekWithWorkouts.week.weekNumber}",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = Color.White
+            )
+            if (weekWithWorkouts.workouts.isNotEmpty() && otherWeeks.isNotEmpty()) {
+                CopyWeekMenu(
+                    weekNumber = weekWithWorkouts.week.weekNumber,
+                    otherWeeks = otherWeeks,
+                    onCopyTo = onCopyTo,
+                    onCopyToEmptyWeeks = onCopyToEmptyWeeks
+                )
+            }
+        }
 
         Spacer(modifier = Modifier.height(8.dp))
 
@@ -222,6 +253,121 @@ private fun WeekSection(
                 Spacer(modifier = Modifier.height(10.dp))
             }
         }
+    }
+}
+
+/** Three-dot menu on a week heading, with the two dialogs it opens. */
+@Composable
+private fun CopyWeekMenu(
+    weekNumber: Int,
+    otherWeeks: List<TrainingViewModel.WeekWithWorkouts>,
+    onCopyTo: (TrainingWeek) -> Unit,
+    onCopyToEmptyWeeks: () -> Unit
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
+    var showWeekPicker by remember { mutableStateOf(false) }
+    var showFillDialog by remember { mutableStateOf(false) }
+    val emptyWeeks = otherWeeks.filter { it.workouts.isEmpty() }
+
+    Box {
+        IconButton(onClick = { menuExpanded = true }) {
+            Icon(
+                imageVector = Icons.Default.MoreVert,
+                contentDescription = "Week $weekNumber options",
+                tint = Color.White
+            )
+        }
+        DropdownMenu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false }
+        ) {
+            DropdownMenuItem(
+                text = { Text("Copy to another week") },
+                onClick = {
+                    menuExpanded = false
+                    showWeekPicker = true
+                }
+            )
+            DropdownMenuItem(
+                text = { Text("Copy to all empty weeks") },
+                enabled = emptyWeeks.isNotEmpty(),
+                onClick = {
+                    menuExpanded = false
+                    showFillDialog = true
+                }
+            )
+        }
+    }
+
+    if (showWeekPicker) {
+        AlertDialog(
+            onDismissRequest = { showWeekPicker = false },
+            title = { Text("Copy week $weekNumber to") },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text("Copies are added after any workouts already there.")
+                    Spacer(modifier = Modifier.height(8.dp))
+                    otherWeeks.forEach { other ->
+                        TextButton(
+                            onClick = {
+                                showWeekPicker = false
+                                onCopyTo(other.week)
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            // The default (primary red) is hard to read on the dark dialog.
+                            colors = ButtonDefaults.textButtonColors(
+                                contentColor = MaterialTheme.colorScheme.onSurface
+                            )
+                        ) {
+                            val count = other.workouts.size
+                            Text(
+                                text = "Week ${other.week.weekNumber}" + when (count) {
+                                    0 -> " (empty)"
+                                    1 -> " (1 workout)"
+                                    else -> " ($count workouts)"
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = { showWeekPicker = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showFillDialog) {
+        val weekList = emptyWeeks.joinToString { it.week.weekNumber.toString() }
+        AlertDialog(
+            onDismissRequest = { showFillDialog = false },
+            title = { Text("Copy to all empty weeks?") },
+            text = {
+                Text(
+                    "Week $weekNumber will be copied to " +
+                        (if (emptyWeeks.size == 1) "week " else "weeks ") + weekList +
+                        ". Weeks that already have workouts won't change."
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showFillDialog = false
+                        onCopyToEmptyWeeks()
+                    }
+                ) { Text("Copy") }
+            },
+            dismissButton = {
+                Button(
+                    onClick = { showFillDialog = false },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.DarkGray,
+                        contentColor = Color.White
+                    )
+                ) { Text("Cancel") }
+            }
+        )
     }
 }
 

@@ -24,6 +24,10 @@ interface WorkoutDao {
     @Query("SELECT * FROM workout WHERE training_week_id = :trainingWeekId ORDER BY day_number ASC")
     fun getAllWorkoutsInTrainingWeek(trainingWeekId: Long): Flow<List<Workout>>
 
+    // One-time read for use inside a transaction.
+    @Query("SELECT * FROM workout WHERE training_week_id = :trainingWeekId ORDER BY day_number ASC")
+    suspend fun getWorkoutsInWeekOnce(trainingWeekId: Long): List<Workout>
+
     @Query("SELECT * FROM workout WHERE workout_id = :workoutId")
     fun getWorkoutById(workoutId: Long): Flow<Workout?>
 

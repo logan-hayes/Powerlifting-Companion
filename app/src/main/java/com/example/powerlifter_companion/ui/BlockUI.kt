@@ -140,6 +140,8 @@ fun blockUi(
                         },
                         onEditWorkout = { trainingViewModel.selectWorkout(it.workoutId) },
                         onDuplicateWorkout = { trainingViewModel.duplicateWorkout(it) },
+                        onCopyWeek = { source, target -> trainingViewModel.copyWeek(source, target) },
+                        onCopyWeekToEmptyWeeks = { trainingViewModel.copyWeekToEmptyWeeks(it) },
                         onAddWorkoutClick = { weekId, currentWorkoutCount ->
                             trainingViewModel.selectTrainingWeek(weekId)
                             trainingViewModel.selectWorkoutNumberInWeek(currentWorkoutCount + 1)

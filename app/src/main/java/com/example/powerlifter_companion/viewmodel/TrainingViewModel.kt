@@ -354,6 +354,18 @@ class TrainingViewModel(
         }
     }
 
+    fun copyWeek(source: TrainingWeek, target: TrainingWeek) {
+        viewModelScope.launch {
+            trainingRepository.copyWeek(source.trainingWeekId, target.trainingWeekId)
+        }
+    }
+
+    fun copyWeekToEmptyWeeks(source: TrainingWeek) {
+        viewModelScope.launch {
+            trainingRepository.copyWeekToEmptyWeeks(source)
+        }
+    }
+
     //Exercise Specific//
 
     fun addExerciseToWorkout(){
