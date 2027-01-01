@@ -22,15 +22,17 @@ data class LoggedSet(
     val rpe: Float
 )
 
-/** One exercise as it was really done, for volume. Weight is kilograms, null if none was entered. */
+/** One exercise as it was really done. Weight (kilograms) and RPE are null if not entered. */
 data class LoggedWork(
+    val definitionId: String,
     val muscleGroup: MuscleGroup?,
     val blockName: String,
     val weekNumber: Int,
     val weekOf: Long,
     val sets: Int,
     val reps: Int,
-    val weightKg: Float?
+    val weightKg: Float?,
+    val rpe: Float?
 )
 
 /** How many of a block week's workouts have been logged. */
@@ -97,13 +99,15 @@ interface AnalyticsDao {
     // Every exercise, not just the main lifts, and no RPE needed.
     @Query(
         """
-        SELECT exercise_definition.muscleGroup AS muscleGroup,
+        SELECT exercise.exercise_definition AS definitionId,
+            exercise_definition.muscleGroup AS muscleGroup,
             training_block.blockName AS blockName,
             training_week.week_number AS weekNumber,
             training_block.start_date + (training_week.week_number - 1) * 604800000 AS weekOf,
             exercise_log.actualSets AS sets,
             exercise_log.actualReps AS reps,
-            exercise_log.actualWeight AS weightKg
+            exercise_log.actualWeight AS weightKg,
+            exercise_log.actualRpe AS rpe
         FROM exercise_log
         INNER JOIN post_workout ON exercise_log.post_workout_id = post_workout.post_workout_id
         INNER JOIN exercise ON exercise_log.exercise_id = exercise.exerciseID

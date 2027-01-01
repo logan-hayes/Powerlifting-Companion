@@ -13,7 +13,7 @@ import org.junit.Test
 class VolumeTrendsTest {
 
     private fun work(week: Int, sets: Int, reps: Int, weight: Float?, muscle: MuscleGroup? = MuscleGroup.QUADS) =
-        LoggedWork(muscle, "Block", week, week * 1000L, sets, reps, weight)
+        LoggedWork("any", muscle, "Block", week, week * 1000L, sets, reps, weight, rpe = null)
 
     private fun progress(week: Int, planned: Int, logged: Int) =
         WeekProgress(week * 1000L, planned, logged)

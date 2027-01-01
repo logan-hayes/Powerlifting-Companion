@@ -6,6 +6,7 @@ import com.example.powerlifter_companion.data.AnalyticsRepository
 import com.example.powerlifter_companion.data.CompetitionLift
 import com.example.powerlifter_companion.data.LiftTrend
 import com.example.powerlifter_companion.util.BlockCompliance
+import com.example.powerlifter_companion.util.WeekExposure
 import com.example.powerlifter_companion.util.WeekVolume
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -35,6 +36,14 @@ class AnalyticsViewModel(
     /** Null until something is logged. */
     val compliance: StateFlow<BlockCompliance?> =
         analyticsRepository.observeCompliance().stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = null
+        )
+
+    /** Null until something is logged. */
+    val exposure: StateFlow<WeekExposure?> =
+        analyticsRepository.observeExposure().stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = null

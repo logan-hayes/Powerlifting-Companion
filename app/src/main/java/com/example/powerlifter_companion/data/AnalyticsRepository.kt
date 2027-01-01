@@ -4,10 +4,12 @@ import com.example.powerlifter_companion.entities.BodyMetricLog
 import com.example.powerlifter_companion.entities.BodyMetricType
 import com.example.powerlifter_companion.util.BlockCompliance
 import com.example.powerlifter_companion.util.Compliance
+import com.example.powerlifter_companion.util.Exposure
 import com.example.powerlifter_companion.util.LOCAL_USER_ID
 import com.example.powerlifter_companion.util.StrengthTrends
 import com.example.powerlifter_companion.util.TrendPoint
 import com.example.powerlifter_companion.util.VolumeTrends
+import com.example.powerlifter_companion.util.WeekExposure
 import com.example.powerlifter_companion.util.WeekVolume
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -45,6 +47,13 @@ class AnalyticsRepository(private val db: AppDatabase) {
 
     fun observeCompliance(): Flow<BlockCompliance?> =
         db.analyticsDao().getPlannedExercises(userId).map(Compliance::forCurrentBlock)
+
+    fun observeExposure(): Flow<WeekExposure?> = combine(
+        db.analyticsDao().getLoggedWork(userId),
+        db.analyticsDao().getWeekProgress(userId),
+        observeStrengthTrends(),
+        Exposure::forNewestWeek
+    )
 
     suspend fun addSampleTraining() = SampleTraining.add(db, userId)
 }
