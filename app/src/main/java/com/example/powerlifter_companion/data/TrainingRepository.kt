@@ -49,8 +49,13 @@ class TrainingRepository(
         trainingBlocksDao.getAllBlocks(userId)
 
     // Creates new trainingBlock and associated Weeks
-    suspend fun createTrainingBlock(name: String, weekLength: Int) = db.withTransaction {
-        val block = TrainingBlocks(userId = userId, blockName = name, weekLength = weekLength)
+    suspend fun createTrainingBlock(name: String, weekLength: Int, startDate: Long) = db.withTransaction {
+        val block = TrainingBlocks(
+            userId = userId,
+            blockName = name,
+            startDate = startDate,
+            weekLength = weekLength
+        )
         trainingBlocksDao.insertTrainingBlock(block)
 
         for (weekNumber in 1..weekLength) {
@@ -63,8 +68,9 @@ class TrainingRepository(
         }
     }
 
-    suspend fun renameTrainingBlock(blockId: String, name: String) =
-        trainingBlocksDao.setName(blockId, name, System.currentTimeMillis())
+    // Moving the start date moves all of the block's weeks on the graphs.
+    suspend fun editTrainingBlock(blockId: String, name: String, startDate: Long) =
+        trainingBlocksDao.setNameAndStart(blockId, name, startDate, System.currentTimeMillis())
 
     // The database only cascades real deletes, so everything inside the block
     // has to be marked here too.
@@ -245,13 +251,12 @@ class TrainingRepository(
     fun getPostWorkoutsInBlock(blockId: String) =
         postWorkoutDao.getPostWorkoutsInBlock(blockId)
 
-    // Editing an existing log updates its rows in place. [completedAt] is when the
-    // workout was done, not when it was typed in: the trends are built on it.
+    // Editing an existing log updates its rows in place, and keeps the date the
+    // workout was first completed so trends don't shift when a typo is fixed.
     suspend fun recordWorkoutCompletion(
         workoutId: String,
         exerciseLogs: List<ExerciseLogInput>,
-        overallStatus: ExerciseLogStatus,
-        completedAt: Long
+        overallStatus: ExerciseLogStatus
     ) = db.withTransaction {
         val now = System.currentTimeMillis()
         val existing = postWorkoutDao.getPostWorkoutOnce(workoutId)
@@ -261,15 +266,11 @@ class TrainingRepository(
         // every empty-exercise completion silently recorded as "as planned."
         val completedAsPlanned = overallStatus == ExerciseLogStatus.COMPLETED_AS_PLANNED
 
-        val postWorkout = existing?.copy(
-            completedTimeStamp = completedAt,
-            completedAsPlanned = completedAsPlanned,
-            updatedAt = now
-        )
+        val postWorkout = existing?.copy(completedAsPlanned = completedAsPlanned, updatedAt = now)
             ?: PostWorkout(
                 workoutId = workoutId,
                 userId = userId,
-                completedTimeStamp = completedAt,
+                completedTimeStamp = now,
                 completedAsPlanned = completedAsPlanned,
                 updatedAt = now
             )

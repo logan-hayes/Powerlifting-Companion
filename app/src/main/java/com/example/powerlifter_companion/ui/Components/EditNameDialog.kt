@@ -19,8 +19,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 /**
- * Renames a block or workout. Pass [initialNotes] to show a notes field too;
- * leave it null for things that have no notes.
+ * Edits a block or workout. Pass [initialNotes] to show a notes field too;
+ * leave it null for things that have no notes. [extraContent] goes below.
  */
 @Composable
 fun EditNameDialog(
@@ -28,7 +28,8 @@ fun EditNameDialog(
     initialName: String,
     onDismiss: () -> Unit,
     onSave: (name: String, notes: String) -> Unit,
-    initialNotes: String? = null
+    initialNotes: String? = null,
+    extraContent: @Composable () -> Unit = {}
 ) {
     var name by rememberSaveable { mutableStateOf(initialName) }
     var notes by rememberSaveable { mutableStateOf(initialNotes.orEmpty()) }
@@ -56,6 +57,8 @@ fun EditNameDialog(
                         colors = darkFieldColors()
                     )
                 }
+                Spacer(modifier = Modifier.height(8.dp))
+                extraContent()
             }
         },
         // Dark like the app's other sheets, so the white fields stay readable

@@ -88,12 +88,10 @@ fun StrengthTrendCard(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            val weeks = lines.maxOfOrNull { it.points.size } ?: 0
-            if (weeks == 1) {
+            if (lines.isNotEmpty() && lines.all { it.points.size == 1 }) {
                 Text(
                     text = "One week logged in this range. The graph starts with your " +
-                        "second week. If these workouts were on different dates, change " +
-                        "them with Edit Log.",
+                        "second week.",
                     color = Color.White.copy(alpha = 0.8f),
                     style = MaterialTheme.typography.bodyMedium
                 )
@@ -109,8 +107,9 @@ fun StrengthTrendCard(
                 val endTime = maxOf(now, times.max())
                 TrendChart(
                     series = lines.map(::asPercentChange),
-                    startTime = range.startFrom(now)
-                        ?: minOf(times.min(), endTime - TimeUnit.DAYS.toMillis(7)),
+                    // From the first week with data, so a new lifter's few weeks
+                    // aren't squeezed into the edge of an empty graph.
+                    startTime = minOf(times.min(), endTime - TimeUnit.DAYS.toMillis(7)),
                     endTime = endTime,
                     selectedTime = selectedTime,
                     onSelect = { selectedTime = it },
@@ -122,7 +121,7 @@ fun StrengthTrendCard(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
-                    text = selectedTime?.let(::fullDate) ?: "Change in estimated 1RM. Tap to see the weights.",
+                    text = selectedTime?.let { "Week of ${fullDate(it)}" } ?: "Change in estimated 1RM. Tap to see the weights.",
                     color = Color.White.copy(alpha = 0.8f),
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -229,7 +228,7 @@ internal fun combinedLines(
         ChartSeries(
             name = lift.label,
             points = trends[lift]?.weeklyBests.orEmpty()
-                .map { ChartPoint(it.set.completedAt, it.estimateKg) },
+                .map { ChartPoint(it.set.weekOf, it.estimateKg) },
             color = lift.lineColor
         )
     }

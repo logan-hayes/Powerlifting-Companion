@@ -30,7 +30,7 @@ enum class TrendRange(val label: String, private val months: Int?) {
 object StrengthTrends {
 
     /**
-     * One point per week (Monday to Sunday), oldest first: the set with the
+     * One point per block week, oldest first: the set with the
      * highest estimated 1RM. Sets the RPE chart doesn't cover are left out.
      */
     fun weeklyBests(sets: List<LoggedSet>): List<TrendPoint> =
@@ -38,9 +38,9 @@ object StrengthTrends {
             StrengthMath.estimateOneRepMax(set.weightKg, set.reps, set.rpe)
                 ?.let { TrendPoint(set, it) }
         }
-            .groupBy { weekStart(it.set.completedAt) }
+            .groupBy { it.set.weekOf }
             .map { (_, week) -> week.maxBy { it.estimateKg } }
-            .sortedBy { it.set.completedAt }
+            .sortedBy { it.set.weekOf }
 
     /**
      * The sum of every lift's latest value, each week any of them changed. A lift
@@ -48,8 +48,8 @@ object StrengthTrends {
      */
     fun runningTotal(lifts: List<List<ChartPoint>>): List<ChartPoint> =
         lifts.flatten()
-            .groupBy { weekStart(it.time) }
-            .map { (_, week) -> week.maxOf { it.time } }
+            .map { it.time }
+            .distinct()
             .sorted()
             .mapNotNull { time ->
                 val latest = lifts.mapNotNull { points -> points.lastOrNull { it.time <= time } }
@@ -71,16 +71,5 @@ object StrengthTrends {
         val first = floor(low / step).toInt()
         val last = ceil(high / step).toInt().coerceAtLeast(first + 1)
         return (first..last).map { (it * step).toFloat() }
-    }
-
-    private fun weekStart(time: Long): Long = Calendar.getInstance().run {
-        timeInMillis = time
-        val daysSinceMonday = (get(Calendar.DAY_OF_WEEK) + 5) % 7
-        add(Calendar.DAY_OF_MONTH, -daysSinceMonday)
-        set(Calendar.HOUR_OF_DAY, 0)
-        set(Calendar.MINUTE, 0)
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
-        timeInMillis
     }
 }

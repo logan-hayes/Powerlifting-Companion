@@ -37,6 +37,10 @@ class TrainingViewModel(
     private val _blockLength = MutableStateFlow<Int?>(null)
     val blockLength: StateFlow<Int?> = _blockLength
 
+    // Null means today.
+    private val _blockStartDate = MutableStateFlow<Long?>(null)
+    val blockStartDate: StateFlow<Long?> = _blockStartDate
+
     val trainingBlocks = trainingRepository.getAllBlocks()
 
     val exerciseDefinitions =
@@ -209,9 +213,13 @@ class TrainingViewModel(
         _blockLength.value = length
     }
 
-    fun renameTrainingBlock(blockId: String, name: String) {
+    fun updateBlockStartDate(startDate: Long) {
+        _blockStartDate.value = startDate
+    }
+
+    fun editTrainingBlock(blockId: String, name: String, startDate: Long) {
         viewModelScope.launch {
-            trainingRepository.renameTrainingBlock(blockId, name)
+            trainingRepository.editTrainingBlock(blockId, name, startDate)
         }
     }
 
@@ -241,10 +249,15 @@ class TrainingViewModel(
         }
 
         viewModelScope.launch{
-            trainingRepository.createTrainingBlock(name = name, weekLength = length)
+            trainingRepository.createTrainingBlock(
+                name = name,
+                weekLength = length,
+                startDate = _blockStartDate.value ?: System.currentTimeMillis()
+            )
             //resets state
             _trainingBlockName.value = ""
             _blockLength.value = null
+            _blockStartDate.value = null
             _errorMessage.value = null
         }
     }
@@ -506,15 +519,13 @@ class TrainingViewModel(
     fun completeWorkout(
         workoutId: String,
         exerciseLogs: List<ExerciseLogInput>,
-        overallStatus: ExerciseLogStatus,
-        completedAt: Long
+        overallStatus: ExerciseLogStatus
     ) {
         viewModelScope.launch {
             trainingRepository.recordWorkoutCompletion(
                 workoutId = workoutId,
                 exerciseLogs = exerciseLogs,
-                overallStatus = overallStatus,
-                completedAt = completedAt
+                overallStatus = overallStatus
             )
         }
     }

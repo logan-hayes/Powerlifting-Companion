@@ -3,33 +3,31 @@ package com.example.powerlifter_companion
 import com.example.powerlifter_companion.data.LoggedSet
 import com.example.powerlifter_companion.util.ChartPoint
 import com.example.powerlifter_companion.util.StrengthTrends
-import java.util.Calendar
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class StrengthTrendsTest {
 
-    private fun set(day: Int, weight: Float, reps: Int, rpe: Float) = LoggedSet(
+    private val week = 7 * 24 * 60 * 60 * 1000L
+
+    private fun set(weekNumber: Int, weight: Float, reps: Int, rpe: Float) = LoggedSet(
         definitionId = "squat",
-        completedAt = Calendar.getInstance().run {
-            clear()
-            set(2026, Calendar.DECEMBER, day, 18, 0)
-            timeInMillis
-        },
+        blockName = "Block",
+        weekNumber = weekNumber,
+        weekOf = weekNumber * week,
         reps = reps,
         weightKg = weight,
         rpe = rpe
     )
 
     @Test
-    fun keepsTheBestSetOfEachMondayToSundayWeek() {
-        // December 7 2026 is a Monday and December 13 is that week's Sunday.
+    fun keepsTheBestSetOfEachBlockWeek() {
         val points = StrengthTrends.weeklyBests(
             listOf(
-                set(14, 100f, 5, 9f),
-                set(7, 100f, 5, 8f),
-                set(13, 95f, 8, 9f),
-                set(10, 140f, 12, 9f)
+                set(2, 100f, 5, 9f),
+                set(1, 100f, 5, 8f),
+                set(1, 95f, 8, 9f),
+                set(1, 140f, 12, 9f)
             )
         )
         // 95 x 8 @ 9 beats 100 x 5 @ 8; the set of 12 is outside the chart.
@@ -38,19 +36,16 @@ class StrengthTrendsTest {
 
     @Test
     fun totalCarriesForwardLiftsNotTrainedThatWeek() {
-        val monday = set(7, 1f, 1, 10f).completedAt
-        val week = 7 * 24 * 60 * 60 * 1000L
         val total = StrengthTrends.runningTotal(
             listOf(
-                listOf(ChartPoint(monday, 200f), ChartPoint(monday + 2 * week, 210f)),
-                // Same week as the first squat, so they make one total.
-                listOf(ChartPoint(monday + 1000, 100f)),
+                listOf(ChartPoint(0L, 200f), ChartPoint(2 * week, 210f)),
+                listOf(ChartPoint(0L, 100f)),
                 // No total before the first deadlift.
-                listOf(ChartPoint(monday + week, 250f))
+                listOf(ChartPoint(week, 250f))
             )
         )
         assertEquals(
-            listOf(ChartPoint(monday + week, 550f), ChartPoint(monday + 2 * week, 560f)),
+            listOf(ChartPoint(week, 550f), ChartPoint(2 * week, 560f)),
             total
         )
     }

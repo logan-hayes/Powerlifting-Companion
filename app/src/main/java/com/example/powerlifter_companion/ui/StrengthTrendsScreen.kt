@@ -137,7 +137,7 @@ private fun LiftTrendCard(
 ) {
     val unit = LocalWeightUnit.current
     val rangeStart = range.startFrom(now)
-    val points = trend.weeklyBests.filter { rangeStart == null || it.set.completedAt >= rangeStart }
+    val points = trend.weeklyBests.filter { rangeStart == null || it.set.weekOf >= rangeStart }
     val maxes = trend.enteredMaxes.filter { rangeStart == null || it.recordedAt >= rangeStart }
     var selectedTime by remember(points) { mutableStateOf<Long?>(null) }
     var showList by rememberSaveable { mutableStateOf(false) }
@@ -182,13 +182,13 @@ private fun LiftTrendCard(
             Spacer(modifier = Modifier.height(12.dp))
 
             val firstTime = minOf(
-                points.first().set.completedAt,
+                points.first().set.weekOf,
                 maxes.firstOrNull()?.recordedAt ?: Long.MAX_VALUE
             )
-            // Something logged after this screen opened is newer than "now".
+            // Weeks logged ahead of the calendar are later than "now".
             val endTime = maxOf(
                 now,
-                points.last().set.completedAt,
+                points.last().set.weekOf,
                 maxes.lastOrNull()?.recordedAt ?: 0L
             )
             TrendChart(
@@ -196,14 +196,14 @@ private fun LiftTrendCard(
                     ChartSeries(
                         name = "Estimated",
                         points = points.map {
-                            ChartPoint(it.set.completedAt, unit.fromKg(it.estimateKg))
+                            ChartPoint(it.set.weekOf, unit.fromKg(it.estimateKg))
                         },
                         color = TrendLineColor
                     )
                 ),
                 markers = maxes.map { ChartPoint(it.recordedAt, unit.fromKg(it.value)) },
-                // "All time" shows at least a week, even on the first day.
-                startTime = rangeStart ?: minOf(firstTime, endTime - TimeUnit.DAYS.toMillis(7)),
+                // From the first data in the range, and never less than a week.
+                startTime = minOf(firstTime, endTime - TimeUnit.DAYS.toMillis(7)),
                 endTime = endTime,
                 selectedTime = selectedTime,
                 onSelect = { selectedTime = it },
@@ -214,7 +214,7 @@ private fun LiftTrendCard(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = points.firstOrNull { it.set.completedAt == selectedTime }?.let { describe(it, unit) }
+                text = points.firstOrNull { it.set.weekOf == selectedTime }?.let { describe(it, unit) }
                     ?: "Tap the graph to see the set behind a point.",
                 color = Color.White,
                 style = MaterialTheme.typography.bodyMedium
@@ -262,10 +262,10 @@ private fun LegendItem(symbol: String, color: Color, label: String) {
     }
 }
 
-/** "Dec 31, 2026: 225 lb x 5 at RPE 8, estimates 277.4 lb" */
+/** "Winter Strength, week 3: 225 lb x 5 at RPE 8, estimates 277.4 lb" */
 private fun describe(point: TrendPoint, unit: WeightUnit): String {
     val set = point.set
-    return "${fullDate(set.completedAt)}: ${unit.formatWithLabel(set.weightKg)} x ${set.reps} " +
+    return "${set.blockName}, week ${set.weekNumber}: ${unit.formatWithLabel(set.weightKg)} x ${set.reps} " +
         "at RPE ${formatRpe(set.rpe)}, estimates ${unit.formatWithLabel(point.estimateKg)}"
 }
 
@@ -276,5 +276,5 @@ internal fun changeText(points: List<TrendPoint>, unit: WeightUnit): String? {
     val change = points.last().estimateKg - first.estimateKg
     val amount = unit.formatWithLabel(kotlin.math.abs(change))
     val sign = if (change < 0) "-" else "+"
-    return "$sign$amount since ${fullDate(first.set.completedAt)}"
+    return "$sign$amount since ${fullDate(first.set.weekOf)}"
 }

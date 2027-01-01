@@ -5,7 +5,7 @@ import java.util.TimeZone
 
 /**
  * Material's date picker describes a day as midnight UTC, while the app stores
- * real moments. Converting through the calendar day keeps an evening workout
+ * real moments. Converting through the calendar day keeps a date
  * from landing on the day before or after.
  */
 object PickerDates {
