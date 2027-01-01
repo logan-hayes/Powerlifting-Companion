@@ -35,6 +35,22 @@ class StrengthTrendsTest {
     }
 
     @Test
+    fun averagesThreeWeeksButNotAcrossABreak() {
+        // Singles at RPE 10, so each estimate is the weight itself.
+        val points = StrengthTrends.weeklyBests(
+            listOf(
+                set(1, 100f, 1, 10f),
+                set(2, 110f, 1, 10f),
+                set(3, 120f, 1, 10f),
+                set(4, 100f, 1, 10f),
+                set(20, 150f, 1, 10f)
+            )
+        )
+        assertEquals(listOf(100f, 105f, 110f, 110f, 150f), points.map { it.trendKg })
+        assertEquals(100f, points[3].estimateKg)
+    }
+
+    @Test
     fun totalCarriesForwardLiftsNotTrainedThatWeek() {
         val total = StrengthTrends.runningTotal(
             listOf(

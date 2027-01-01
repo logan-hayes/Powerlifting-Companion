@@ -111,7 +111,8 @@ fun StrengthTrendsScreen(
         }
 
         Text(
-            text = "Estimated from your best set each week, using its reps and RPE. " +
+            text = "Estimated from your best set each week, using its reps and RPE, then averaged " +
+                "over 3 weeks so one off day or RPE doesn't swing it. " +
                 "Counts sets of 10 reps or fewer at RPE 6 or higher.",
             color = Color.White.copy(alpha = 0.8f),
             style = MaterialTheme.typography.bodySmall
@@ -168,7 +169,7 @@ private fun LiftTrendCard(
             }
 
             Text(
-                text = unit.formatWithLabel(latest.estimateKg),
+                text = "About ${formatEstimate(unit.roundEstimate(latest.trendKg), unit)}",
                 color = Color.White,
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold
@@ -196,7 +197,7 @@ private fun LiftTrendCard(
                     ChartSeries(
                         name = "Estimated",
                         points = points.map {
-                            ChartPoint(it.set.weekOf, unit.fromKg(it.estimateKg))
+                            ChartPoint(it.set.weekOf, unit.fromKg(it.trendKg))
                         },
                         color = TrendLineColor
                     )
@@ -207,8 +208,8 @@ private fun LiftTrendCard(
                 endTime = endTime,
                 selectedTime = selectedTime,
                 onSelect = { selectedTime = it },
-                description = "${lift.label} estimated one rep max, now " +
-                    unit.formatWithLabel(latest.estimateKg)
+                description = "${lift.label} estimated one rep max, now about " +
+                    formatEstimate(unit.roundEstimate(latest.trendKg), unit)
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -262,19 +263,21 @@ private fun LegendItem(symbol: String, color: Color, label: String) {
     }
 }
 
-/** "Winter Strength, week 3: 225 lb x 5 at RPE 8, estimates 277.4 lb" */
+/** "Winter Strength, week 3: 225 lb x 5 at RPE 8, about 275 lb by itself" */
 private fun describe(point: TrendPoint, unit: WeightUnit): String {
     val set = point.set
     return "${set.blockName}, week ${set.weekNumber}: ${unit.formatWithLabel(set.weightKg)} x ${set.reps} " +
-        "at RPE ${formatRpe(set.rpe)}, estimates ${unit.formatWithLabel(point.estimateKg)}"
+        "at RPE ${formatRpe(set.rpe)}, " +
+        "about ${formatEstimate(unit.roundEstimate(point.estimateKg), unit)} by itself"
 }
 
-/** "+12.5 lb since Sep 3, 2026", or null when there's nothing to compare. */
+/** "+15 lb since Sep 3, 2026", or null when there's nothing to compare. */
 internal fun changeText(points: List<TrendPoint>, unit: WeightUnit): String? {
     if (points.size < 2) return null
     val first = points.first()
-    val change = points.last().estimateKg - first.estimateKg
-    val amount = unit.formatWithLabel(kotlin.math.abs(change))
+    val change = unit.roundEstimate(points.last().trendKg) - unit.roundEstimate(first.trendKg)
+    val since = "since ${fullDate(first.set.weekOf)}"
+    if (change == 0f) return "No change $since"
     val sign = if (change < 0) "-" else "+"
-    return "$sign$amount since ${fullDate(first.set.weekOf)}"
+    return "$sign${formatEstimate(kotlin.math.abs(change), unit)} $since"
 }

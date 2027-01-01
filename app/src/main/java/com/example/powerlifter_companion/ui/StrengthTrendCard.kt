@@ -37,8 +37,8 @@ import com.example.powerlifter_companion.util.StrengthTrends
 import com.example.powerlifter_companion.util.TrendRange
 import com.example.powerlifter_companion.util.WeightUnit
 import java.util.concurrent.TimeUnit
-import kotlin.math.roundToInt
 
+private const val TOTAL_NAME = "Total"
 private val TotalColor = Color.White
 
 private val CompetitionLift.lineColor: Color
@@ -121,7 +121,8 @@ fun StrengthTrendCard(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
-                    text = selectedTime?.let { "Week of ${fullDate(it)}" } ?: "Change in estimated 1RM. Tap to see the weights.",
+                    text = selectedTime?.let { "Week of ${fullDate(it)}" }
+                        ?: "Change in estimated 1RM, averaged over 3 weeks. Tap to see the weights.",
                     color = Color.White.copy(alpha = 0.8f),
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -130,9 +131,9 @@ fun StrengthTrendCard(
                         pair.forEach { line ->
                             LegendEntry(
                                 line = line,
-                                value = selectedTime?.let { time ->
-                                    line.points.lastOrNull { it.time <= time }
-                                }?.let { "${unit.fromKg(it.value).roundToInt()} ${unit.label}" },
+                                value = selectedTime
+                                    ?.let { time -> estimateAt(line, lines, time, unit) }
+                                    ?.let { formatEstimate(it, unit) },
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -172,8 +173,9 @@ private fun LegendEntry(line: ChartSeries, value: String?, modifier: Modifier) {
 fun ProjectedMaxCard(trends: Map<CompetitionLift, LiftTrend>) {
     val unit = LocalWeightUnit.current
     val latest = CompetitionLift.entries.associateWith { lift ->
-        trends[lift]?.weeklyBests?.lastOrNull()?.estimateKg
+        trends[lift]?.weeklyBests?.lastOrNull()?.let { unit.roundEstimate(it.trendKg) }
     }
+    // Adds the rounded lifts, so the column adds up.
     val total = latest.values.filterNotNull()
         .takeIf { it.size == CompetitionLift.entries.size }?.sum()
 
@@ -190,19 +192,19 @@ fun ProjectedMaxCard(trends: Map<CompetitionLift, LiftTrend>) {
                 fontWeight = FontWeight.SemiBold
             )
             Text(
-                text = "From your most recent week of logged sets",
+                text = "Estimated from your last 3 weeks of logged sets",
                 color = Color.White.copy(alpha = 0.8f),
                 style = MaterialTheme.typography.bodySmall
             )
             Spacer(modifier = Modifier.height(8.dp))
-            latest.forEach { (lift, kg) -> MaxRow(lift.label, kg, unit, isTotal = false) }
+            latest.forEach { (lift, max) -> MaxRow(lift.label, max, unit, isTotal = false) }
             MaxRow("Projected total", total, unit, isTotal = true)
         }
     }
 }
 
 @Composable
-private fun MaxRow(label: String, kg: Float?, unit: WeightUnit, isTotal: Boolean) {
+private fun MaxRow(label: String, estimate: Float?, unit: WeightUnit, isTotal: Boolean) {
     val weight = if (isTotal) FontWeight.Bold else FontWeight.Normal
     Row(
         modifier = Modifier
@@ -212,12 +214,33 @@ private fun MaxRow(label: String, kg: Float?, unit: WeightUnit, isTotal: Boolean
     ) {
         Text(text = label, color = Color.White, fontWeight = weight)
         Text(
-            text = kg?.let(unit::formatWithLabel) ?: "–",
+            text = estimate?.let { "about ${formatEstimate(it, unit)}" } ?: "–",
             color = Color.White,
             fontWeight = weight
         )
     }
 }
+
+/**
+ * A line's rounded value on a date, in [unit]. The total adds the rounded lifts,
+ * to match the Projected 1RM card.
+ */
+private fun estimateAt(
+    line: ChartSeries,
+    lines: List<ChartSeries>,
+    time: Long,
+    unit: WeightUnit
+): Float? {
+    fun rounded(series: ChartSeries): Float? =
+        series.points.lastOrNull { it.time <= time }?.let { unit.roundEstimate(it.value) }
+
+    if (line.name != TOTAL_NAME) return rounded(line)
+    val lifts = lines.filter { it.name != TOTAL_NAME }.mapNotNull(::rounded)
+    return if (lifts.size == CompetitionLift.entries.size) lifts.sum() else rounded(line)
+}
+
+internal fun formatEstimate(value: Float, unit: WeightUnit): String =
+    "${value.toString().removeSuffix(".0")} ${unit.label}"
 
 /** In kilograms: one line per lift with data in the range, plus the total once all three have some. */
 internal fun combinedLines(
@@ -228,12 +251,12 @@ internal fun combinedLines(
         ChartSeries(
             name = lift.label,
             points = trends[lift]?.weeklyBests.orEmpty()
-                .map { ChartPoint(it.set.weekOf, it.estimateKg) },
+                .map { ChartPoint(it.set.weekOf, it.trendKg) },
             color = lift.lineColor
         )
     }
     val total = ChartSeries(
-        name = "Total",
+        name = TOTAL_NAME,
         points = StrengthTrends.runningTotal(lifts.map { it.points }),
         color = TotalColor,
         widthDp = 3f

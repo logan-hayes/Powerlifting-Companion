@@ -2,6 +2,7 @@ package com.example.powerlifter_companion.util
 
 import java.math.BigDecimal
 import java.math.RoundingMode
+import kotlin.math.roundToInt
 
 private const val KG_PER_LB = 0.45359237
 
@@ -12,11 +13,13 @@ private const val KG_PER_LB = 0.45359237
  */
 enum class WeightUnit(
     val label: String,
+    // Estimates are shown to the nearest 5 lb or 2.5 kg; finer would be false precision.
+    private val estimateStep: Float,
     // kg keeps two decimals so 1.25 kg micro-plates show correctly; lb keeps one.
     private val decimals: Int
 ) {
-    LB("lb", 1),
-    KG("kg", 2);
+    LB("lb", 5f, 1),
+    KG("kg", 2.5f, 2);
 
     fun toKg(value: Float): Float =
         if (this == KG) value else (value * KG_PER_LB).toFloat()
@@ -33,6 +36,10 @@ enum class WeightUnit(
 
     /** "225 lb" */
     fun formatWithLabel(kg: Float): String = "${format(kg)} $label"
+
+    /** An estimated weight in this unit, rounded to what you could load on a bar. */
+    fun roundEstimate(kg: Float): Float =
+        (fromKg(kg) / estimateStep).roundToInt() * estimateStep
 
     /** Parses text typed in this unit and returns kg, or null if it isn't a number. */
     fun parseToKg(text: String): Float? =

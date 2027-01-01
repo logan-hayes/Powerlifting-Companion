@@ -2,6 +2,7 @@ package com.example.powerlifter_companion.util
 
 import com.example.powerlifter_companion.data.LoggedSet
 import java.util.Calendar
+import java.util.concurrent.TimeUnit
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.log10
@@ -10,8 +11,11 @@ import kotlin.math.pow
 /** A value at a moment in time. */
 data class ChartPoint(val time: Long, val value: Float)
 
-/** The best set of one week, with the 1RM it points to. */
-data class TrendPoint(val set: LoggedSet, val estimateKg: Float)
+/**
+ * One week of one lift. [estimateKg] is what its best set points to on its own;
+ * [trendKg] averages that with the weeks before it, and is the number to show.
+ */
+data class TrendPoint(val set: LoggedSet, val estimateKg: Float, val trendKg: Float)
 
 enum class TrendRange(val label: String, private val months: Int?) {
     MONTH("Month", 1),
@@ -29,18 +33,33 @@ enum class TrendRange(val label: String, private val months: Int?) {
 
 object StrengthTrends {
 
+    // RPE is a feel, not a measurement, and one point is worth about 3%. Averaging
+    // three weeks keeps a single odd RPE from looking like a gain or a loss.
+    private const val AVERAGED_WEEKS = 3
+
+    // Older estimates say little about today, so a break restarts the average.
+    private val AVERAGE_WINDOW_MILLIS = TimeUnit.DAYS.toMillis(28)
+
     /**
-     * One point per block week, oldest first: the set with the
-     * highest estimated 1RM. Sets the RPE chart doesn't cover are left out.
+     * One point per block week, oldest first, from the set with the highest
+     * estimated 1RM. Sets the RPE chart doesn't cover are left out.
      */
     fun weeklyBests(sets: List<LoggedSet>): List<TrendPoint> =
         sets.mapNotNull { set ->
             StrengthMath.estimateOneRepMax(set.weightKg, set.reps, set.rpe)
-                ?.let { TrendPoint(set, it) }
+                ?.let { TrendPoint(set, estimateKg = it, trendKg = it) }
         }
             .groupBy { it.set.weekOf }
             .map { (_, week) -> week.maxBy { it.estimateKg } }
             .sortedBy { it.set.weekOf }
+            .let(::averaged)
+
+    private fun averaged(points: List<TrendPoint>): List<TrendPoint> =
+        points.mapIndexed { index, point ->
+            val recent = points.subList(maxOf(0, index - AVERAGED_WEEKS + 1), index + 1)
+                .filter { point.set.weekOf - it.set.weekOf <= AVERAGE_WINDOW_MILLIS }
+            point.copy(trendKg = recent.map { it.estimateKg }.average().toFloat())
+        }
 
     /**
      * The sum of every lift's latest value, each week any of them changed. A lift

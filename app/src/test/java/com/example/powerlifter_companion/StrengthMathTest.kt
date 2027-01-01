@@ -19,6 +19,12 @@ class StrengthMathTest {
     }
 
     @Test
+    fun roundsEstimatesToLoadableWeights() {
+        assertEquals(405f, WeightUnit.LB.roundEstimate(WeightUnit.LB.toKg(407.3f)))
+        assertEquals(185f, WeightUnit.KG.roundEstimate(184.2f))
+    }
+
+    @Test
     fun parsesTypedWeights() {
         assertEquals(102.5f, WeightUnit.KG.parseToKg("102.5"))
         assertEquals(102.5f, WeightUnit.KG.parseToKg("102,5"))
