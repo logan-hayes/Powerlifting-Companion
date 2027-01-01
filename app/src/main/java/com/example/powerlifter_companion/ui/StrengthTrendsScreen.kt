@@ -19,8 +19,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,7 +39,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.powerlifter_companion.data.CompetitionLift
 import com.example.powerlifter_companion.data.LiftTrend
-import com.example.powerlifter_companion.ui.Components.ChartPoint
+import com.example.powerlifter_companion.ui.Components.ChartSeries
+import com.example.powerlifter_companion.ui.Components.ChoiceChips
 import com.example.powerlifter_companion.ui.Components.LocalWeightUnit
 import com.example.powerlifter_companion.ui.Components.TrendChart
 import com.example.powerlifter_companion.ui.Components.TrendLineColor
@@ -49,6 +48,7 @@ import com.example.powerlifter_companion.ui.Components.formatRpe
 import com.example.powerlifter_companion.ui.Components.fullDate
 import com.example.powerlifter_companion.ui.theme.BackgroundGray
 import com.example.powerlifter_companion.ui.theme.PrimaryRed
+import com.example.powerlifter_companion.util.ChartPoint
 import com.example.powerlifter_companion.util.TrendPoint
 import com.example.powerlifter_companion.util.TrendRange
 import com.example.powerlifter_companion.util.WeightUnit
@@ -91,20 +91,12 @@ fun StrengthTrendsScreen(
             )
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TrendRange.entries.forEach { option ->
-                FilterChip(
-                    selected = option == range,
-                    onClick = { range = option },
-                    label = { Text(option.label) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        labelColor = Color.White,
-                        selectedContainerColor = PrimaryRed,
-                        selectedLabelColor = Color.White
-                    )
-                )
-            }
-        }
+        ChoiceChips(
+            options = TrendRange.entries,
+            selected = range,
+            label = { it.label },
+            onSelect = { range = it }
+        )
 
         Spacer(modifier = Modifier.height(8.dp))
 
@@ -147,7 +139,7 @@ private fun LiftTrendCard(
     val rangeStart = range.startFrom(now)
     val points = trend.weeklyBests.filter { rangeStart == null || it.set.completedAt >= rangeStart }
     val maxes = trend.enteredMaxes.filter { rangeStart == null || it.recordedAt >= rangeStart }
-    var selectedIndex by remember(points) { mutableStateOf<Int?>(null) }
+    var selectedTime by remember(points) { mutableStateOf<Long?>(null) }
     var showList by rememberSaveable { mutableStateOf(false) }
 
     Card(
@@ -200,13 +192,21 @@ private fun LiftTrendCard(
                 maxes.lastOrNull()?.recordedAt ?: 0L
             )
             TrendChart(
-                points = points.map { ChartPoint(it.set.completedAt, unit.fromKg(it.estimateKg)) },
+                series = listOf(
+                    ChartSeries(
+                        name = "Estimated",
+                        points = points.map {
+                            ChartPoint(it.set.completedAt, unit.fromKg(it.estimateKg))
+                        },
+                        color = TrendLineColor
+                    )
+                ),
                 markers = maxes.map { ChartPoint(it.recordedAt, unit.fromKg(it.value)) },
                 // "All time" shows at least a week, even on the first day.
                 startTime = rangeStart ?: minOf(firstTime, endTime - TimeUnit.DAYS.toMillis(7)),
                 endTime = endTime,
-                selectedIndex = selectedIndex,
-                onSelect = { selectedIndex = it },
+                selectedTime = selectedTime,
+                onSelect = { selectedTime = it },
                 description = "${lift.label} estimated one rep max, now " +
                     unit.formatWithLabel(latest.estimateKg)
             )
@@ -214,7 +214,7 @@ private fun LiftTrendCard(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = selectedIndex?.let(points::getOrNull)?.let { describe(it, unit) }
+                text = points.firstOrNull { it.set.completedAt == selectedTime }?.let { describe(it, unit) }
                     ?: "Tap the graph to see the set behind a point.",
                 color = Color.White,
                 style = MaterialTheme.typography.bodyMedium

@@ -29,6 +29,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.powerlifter_companion.util.ChartPoint
 import com.example.powerlifter_companion.util.StrengthTrends
 import java.text.DateFormat
 import java.text.SimpleDateFormat
@@ -36,10 +37,14 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 
-/** A value at a moment in time, already in the unit being shown. */
-data class ChartPoint(val time: Long, val value: Float)
+data class ChartSeries(
+    val name: String,
+    val points: List<ChartPoint>,
+    val color: Color,
+    val widthDp: Float = 2f
+)
 
-val TrendLineColor = Color(0xFF3987E5)
+val TrendLineColor = Color(0xFF338CED)
 val TrendMarkerColor = Color(0xFFE6E6E6)
 private val ChartSurface = Color(0xFF151515)
 private val GridColor = Color(0xFF333333)
@@ -52,27 +57,30 @@ fun fullDate(time: Long): String =
     DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(time))
 
 /**
- * One line over time, with optional diamond markers. Tap or drag sideways to
- * pick the nearest point. Draw it on a dark card (0xFF151515).
+ * One or more lines over time, with optional diamond markers. Tap or drag
+ * sideways to pick the nearest date. Draw it on a dark card (0xFF151515).
+ * Every line must have at least one point.
  */
 @Composable
 fun TrendChart(
-    points: List<ChartPoint>,
-    markers: List<ChartPoint>,
+    series: List<ChartSeries>,
     startTime: Long,
     endTime: Long,
-    selectedIndex: Int?,
-    onSelect: (Int) -> Unit,
+    selectedTime: Long?,
+    onSelect: (Long) -> Unit,
     description: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    markers: List<ChartPoint> = emptyList(),
+    tickLabel: (Float) -> String = { it.toString().removeSuffix(".0") }
 ) {
     val textMeasurer = rememberTextMeasurer()
     val labelStyle = TextStyle(color = LabelColor, fontSize = 11.sp)
 
-    val values = (points + markers).map { it.value }
+    val allPoints = series.flatMap { it.points }
+    val values = (allPoints + markers).map { it.value }
     val ticks = StrengthTrends.axisTicks(values.min(), values.max())
     val tickLabels = ticks.map {
-        textMeasurer.measure(it.toString().removeSuffix(".0"), labelStyle)
+        textMeasurer.measure(tickLabel(it), labelStyle)
     }
     val timeSpan = (endTime - startTime).coerceAtLeast(1L).toFloat()
 
@@ -84,7 +92,7 @@ fun TrendChart(
     val selectNearest by rememberUpdatedState { x: Float ->
         val left = labelWidth + gap
         val time = startTime + ((x - left) / (chartWidth - left - gap) * timeSpan).toLong()
-        points.indices.minByOrNull { abs(points[it].time - time) }?.let(onSelect)
+        allPoints.minByOrNull { abs(it.time - time) }?.let { onSelect(it.time) }
     }
 
     Canvas(
@@ -125,28 +133,36 @@ fun TrendChart(
             topLeft = Offset(right - endLabel.size.width, size.height - endLabel.size.height)
         )
 
-        selectedIndex?.let(points::getOrNull)?.let { point ->
-            val x = at(point).x
+        selectedTime?.let { time ->
+            val x = at(ChartPoint(time, ticks.first())).x
             drawLine(LabelColor, Offset(x, top), Offset(x, bottom), strokeWidth = 1.dp.toPx())
         }
 
-        val line = Path()
-        points.forEachIndexed { index, point ->
-            val position = at(point)
-            if (index == 0) line.moveTo(position.x, position.y)
-            else line.lineTo(position.x, position.y)
+        series.forEach { line ->
+            val path = Path()
+            line.points.forEachIndexed { index, point ->
+                val position = at(point)
+                if (index == 0) path.moveTo(position.x, position.y)
+                else path.lineTo(position.x, position.y)
+            }
+            drawPath(
+                path = path,
+                color = line.color,
+                style = Stroke(
+                    width = line.widthDp.dp.toPx(),
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round
+                )
+            )
         }
-        drawPath(
-            path = line,
-            color = TrendLineColor,
-            style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-        )
 
-        // Dots only where they help: the latest point and the selected one.
-        points.forEachIndexed { index, point ->
-            if (index == points.lastIndex || index == selectedIndex) {
-                drawCircle(ChartSurface, radius = 6.dp.toPx(), center = at(point))
-                drawCircle(TrendLineColor, radius = 4.dp.toPx(), center = at(point))
+        // Dots only where they help: each line's latest point and the selected date.
+        series.forEach { line ->
+            line.points.forEachIndexed { index, point ->
+                if (index == line.points.lastIndex || point.time == selectedTime) {
+                    drawCircle(ChartSurface, radius = 6.dp.toPx(), center = at(point))
+                    drawCircle(line.color, radius = 4.dp.toPx(), center = at(point))
+                }
             }
         }
         markers.forEach { drawDiamond(at(it)) }

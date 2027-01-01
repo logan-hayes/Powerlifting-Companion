@@ -35,10 +35,7 @@ import com.example.powerlifter_companion.ui.theme.BackgroundGray
 import com.example.powerlifter_companion.ui.theme.PrimaryRed
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import com.example.powerlifter_companion.data.CompetitionLift
-import com.example.powerlifter_companion.data.LiftTrend
 import com.example.powerlifter_companion.data.LifterProfile
-import com.example.powerlifter_companion.util.WeightUnit
 import com.example.powerlifter_companion.viewmodel.AnalyticsViewModel
 
 /**
@@ -115,9 +112,10 @@ fun PerformanceUi(profile: LifterProfile, analyticsViewModel: AnalyticsViewModel
         Spacer(modifier = Modifier.height(16.dp))
         StrengthTrendCard(
             trends = strengthTrends,
-            unit = profile.unit,
-            onClick = { showStrengthTrends = true }
+            onOpenDetails = { showStrengthTrends = true }
         )
+        Spacer(modifier = Modifier.height(16.dp))
+        ProjectedMaxCard(strengthTrends)
         Spacer(modifier = Modifier.height(16.dp))
 
         StrengthSummaryCard(
@@ -147,22 +145,11 @@ fun PerformanceUi(profile: LifterProfile, analyticsViewModel: AnalyticsViewModel
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        Row(
+        StrengthSummaryCard(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(48.dp)
-        ){
-            StrengthSummaryCard(
-                modifier = Modifier.weight(1f),
-                title = "Exposure",
-                value = "graph"
-            )
-
-            StrengthSummaryCard(
-                modifier = Modifier.weight(1f),
-                title = "Projected 1RM",
-                value = "1550"
-            )
-        }
+            title = "Exposure",
+            value = "graph"
+        )
     }
 }
 
@@ -200,65 +187,6 @@ fun StrengthSummaryCard(
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
             )
-        }
-    }
-}
-
-@Composable
-fun StrengthTrendCard(
-    trends: Map<CompetitionLift, LiftTrend>,
-    unit: WeightUnit,
-    onClick: () -> Unit
-){
-    Card(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 10.dp),
-        border = BorderStroke(
-            1.dp,
-            Color.White.copy(alpha = 0.08f)
-        )
-    ){
-        Column(
-            modifier = Modifier.padding(20.dp)
-        ){
-            Text(
-                text = "Strength Trends",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = "Estimated 1RM  •  Tap for graphs",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            CompetitionLift.entries.forEach { lift ->
-                val latest = trends[lift]?.weeklyBests?.lastOrNull()
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = lift.label,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = latest?.let { unit.formatWithLabel(it.estimateKg) } ?: "No sets yet",
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-            }
         }
     }
 }

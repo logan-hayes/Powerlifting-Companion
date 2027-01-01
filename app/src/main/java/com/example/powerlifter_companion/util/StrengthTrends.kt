@@ -7,6 +7,9 @@ import kotlin.math.floor
 import kotlin.math.log10
 import kotlin.math.pow
 
+/** A value at a moment in time. */
+data class ChartPoint(val time: Long, val value: Float)
+
 /** The best set of one week, with the 1RM it points to. */
 data class TrendPoint(val set: LoggedSet, val estimateKg: Float)
 
@@ -38,6 +41,21 @@ object StrengthTrends {
             .groupBy { weekStart(it.set.completedAt) }
             .map { (_, week) -> week.maxBy { it.estimateKg } }
             .sortedBy { it.set.completedAt }
+
+    /**
+     * The sum of every lift's latest value, each week any of them changed. A lift
+     * not trained that week keeps its last value. Starts once all lifts have one.
+     */
+    fun runningTotal(lifts: List<List<ChartPoint>>): List<ChartPoint> =
+        lifts.flatten()
+            .groupBy { weekStart(it.time) }
+            .map { (_, week) -> week.maxOf { it.time } }
+            .sorted()
+            .mapNotNull { time ->
+                val latest = lifts.mapNotNull { points -> points.lastOrNull { it.time <= time } }
+                if (latest.size < lifts.size) null
+                else ChartPoint(time, latest.map { it.value }.sum())
+            }
 
     /** About three round-numbered axis values that enclose min..max. */
     fun axisTicks(min: Float, max: Float): List<Float> {

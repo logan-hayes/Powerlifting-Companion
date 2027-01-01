@@ -1,6 +1,7 @@
 package com.example.powerlifter_companion
 
 import com.example.powerlifter_companion.data.LoggedSet
+import com.example.powerlifter_companion.util.ChartPoint
 import com.example.powerlifter_companion.util.StrengthTrends
 import java.util.Calendar
 import org.junit.Assert.assertEquals
@@ -33,6 +34,25 @@ class StrengthTrendsTest {
         )
         // 95 x 8 @ 9 beats 100 x 5 @ 8; the set of 12 is outside the chart.
         assertEquals(listOf(95f, 100f), points.map { it.set.weightKg })
+    }
+
+    @Test
+    fun totalCarriesForwardLiftsNotTrainedThatWeek() {
+        val monday = set(7, 1f, 1, 10f).completedAt
+        val week = 7 * 24 * 60 * 60 * 1000L
+        val total = StrengthTrends.runningTotal(
+            listOf(
+                listOf(ChartPoint(monday, 200f), ChartPoint(monday + 2 * week, 210f)),
+                // Same week as the first squat, so they make one total.
+                listOf(ChartPoint(monday + 1000, 100f)),
+                // No total before the first deadlift.
+                listOf(ChartPoint(monday + week, 250f))
+            )
+        )
+        assertEquals(
+            listOf(ChartPoint(monday + week, 550f), ChartPoint(monday + 2 * week, 560f)),
+            total
+        )
     }
 
     @Test
