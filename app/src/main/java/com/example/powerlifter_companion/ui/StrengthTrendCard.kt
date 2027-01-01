@@ -36,16 +36,8 @@ import com.example.powerlifter_companion.util.ChartPoint
 import com.example.powerlifter_companion.util.StrengthTrends
 import com.example.powerlifter_companion.util.TrendRange
 import com.example.powerlifter_companion.util.WeightUnit
-import java.util.Locale
 import java.util.concurrent.TimeUnit
-
-/** What the lines on the combined graph measure. */
-enum class TrendMeasure(val label: String) {
-    // First, and the default: in weight, a total near 1,200 squashes the lifts
-    // so much that real progress looks like a flat line.
-    CHANGE("% change"),
-    WEIGHT("Weight")
-}
+import kotlin.math.roundToInt
 
 private val TotalColor = Color.White
 
@@ -56,7 +48,12 @@ private val CompetitionLift.lineColor: Color
         CompetitionLift.DEADLIFT -> Color(0xFF00A888)
     }
 
-/** Squat, bench, deadlift and projected total on one graph. */
+/**
+ * Squat, bench, deadlift and projected total on one graph.
+ *
+ * Lines show percent change, because in weight a total near 1,200 squashes the
+ * lifts until real progress looks flat. Tapping shows the actual weights.
+ */
 @Composable
 fun StrengthTrendCard(
     trends: Map<CompetitionLift, LiftTrend>,
@@ -65,10 +62,9 @@ fun StrengthTrendCard(
     val unit = LocalWeightUnit.current
     val now = remember { System.currentTimeMillis() }
     var range by rememberSaveable { mutableStateOf(TrendRange.FOUR_MONTHS) }
-    var measure by rememberSaveable { mutableStateOf(TrendMeasure.CHANGE) }
     var selectedTime by remember(range) { mutableStateOf<Long?>(null) }
 
-    val series = combinedSeries(trends, range.startFrom(now), measure, unit)
+    val lines = combinedLines(trends, range.startFrom(now))
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -89,16 +85,10 @@ fun StrengthTrendCard(
                 label = { it.label },
                 onSelect = { range = it }
             )
-            ChoiceChips(
-                options = TrendMeasure.entries,
-                selected = measure,
-                label = { it.label },
-                onSelect = { measure = it }
-            )
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            if (series.isEmpty()) {
+            if (lines.isEmpty()) {
                 Text(
                     text = "No sets to show here yet. Log a squat, bench press or deadlift " +
                         "with a weight and an RPE to start your trend.",
@@ -106,35 +96,35 @@ fun StrengthTrendCard(
                     style = MaterialTheme.typography.bodyMedium
                 )
             } else {
-                val times = series.flatMap { line -> line.points.map { it.time } }
+                val times = lines.flatMap { line -> line.points.map { it.time } }
                 val endTime = maxOf(now, times.max())
                 TrendChart(
-                    series = series,
+                    series = lines.map(::asPercentChange),
                     startTime = range.startFrom(now)
                         ?: minOf(times.min(), endTime - TimeUnit.DAYS.toMillis(7)),
                     endTime = endTime,
                     selectedTime = selectedTime,
                     onSelect = { selectedTime = it },
-                    description = "Estimated one rep max over time for " +
-                        series.joinToString { it.name },
-                    tickLabel = { formatTick(it, measure) }
+                    description = "Change in estimated one rep max over time for " +
+                        lines.joinToString { it.name },
+                    tickLabel = { "${it.toString().removeSuffix(".0")}%" }
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
-                    text = selectedTime?.let(::fullDate) ?: "Tap the graph to see each week.",
+                    text = selectedTime?.let(::fullDate) ?: "Change in estimated 1RM. Tap to see the weights.",
                     color = Color.White.copy(alpha = 0.8f),
                     style = MaterialTheme.typography.bodySmall
                 )
-                series.chunked(2).forEach { pair ->
+                lines.chunked(2).forEach { pair ->
                     Row(modifier = Modifier.fillMaxWidth()) {
                         pair.forEach { line ->
                             LegendEntry(
                                 line = line,
                                 value = selectedTime?.let { time ->
                                     line.points.lastOrNull { it.time <= time }
-                                }?.let { formatValue(it.value, measure, unit) },
+                                }?.let { "${unit.fromKg(it.value).roundToInt()} ${unit.label}" },
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -221,44 +211,34 @@ private fun MaxRow(label: String, kg: Float?, unit: WeightUnit, isTotal: Boolean
     }
 }
 
-/** One line per lift that has data in the range, plus the total once all three do. */
-internal fun combinedSeries(
+/** In kilograms: one line per lift with data in the range, plus the total once all three have some. */
+internal fun combinedLines(
     trends: Map<CompetitionLift, LiftTrend>,
-    rangeStart: Long?,
-    measure: TrendMeasure,
-    unit: WeightUnit
+    rangeStart: Long?
 ): List<ChartSeries> {
     val lifts = CompetitionLift.entries.map { lift ->
-        lift to trends[lift]?.weeklyBests.orEmpty().map { ChartPoint(it.set.completedAt, it.estimateKg) }
-    }
-    val total = StrengthTrends.runningTotal(lifts.map { it.second })
-
-    val lines = lifts.map { (lift, points) -> ChartSeries(lift.label, points, lift.lineColor) } +
-        ChartSeries("Total", total, TotalColor, widthDp = 3f)
-
-    return lines.mapNotNull { line ->
-        val inRange = line.points.filter { rangeStart == null || it.time >= rangeStart }
-        val first = inRange.firstOrNull() ?: return@mapNotNull null
-        line.copy(
-            points = inRange.map {
-                it.copy(
-                    value = when (measure) {
-                        TrendMeasure.CHANGE -> (it.value / first.value - 1f) * 100f
-                        TrendMeasure.WEIGHT -> unit.fromKg(it.value)
-                    }
-                )
-            }
+        ChartSeries(
+            name = lift.label,
+            points = trends[lift]?.weeklyBests.orEmpty()
+                .map { ChartPoint(it.set.completedAt, it.estimateKg) },
+            color = lift.lineColor
         )
     }
+    val total = ChartSeries(
+        name = "Total",
+        points = StrengthTrends.runningTotal(lifts.map { it.points }),
+        color = TotalColor,
+        widthDp = 3f
+    )
+    return (lifts + total)
+        .map { line ->
+            line.copy(points = line.points.filter { rangeStart == null || it.time >= rangeStart })
+        }
+        .filter { it.points.isNotEmpty() }
 }
 
-private fun formatTick(value: Float, measure: TrendMeasure): String {
-    val number = value.toString().removeSuffix(".0")
-    return if (measure == TrendMeasure.CHANGE) "$number%" else number
+/** The same line as percent change from its first point. */
+internal fun asPercentChange(line: ChartSeries): ChartSeries {
+    val first = line.points.first().value
+    return line.copy(points = line.points.map { it.copy(value = (it.value / first - 1f) * 100f) })
 }
-
-private fun formatValue(value: Float, measure: TrendMeasure, unit: WeightUnit): String =
-    when (measure) {
-        TrendMeasure.CHANGE -> String.format(Locale.getDefault(), "%+.1f%%", value)
-        TrendMeasure.WEIGHT -> String.format(Locale.getDefault(), "%.0f %s", value, unit.label)
-    }
