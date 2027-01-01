@@ -2,7 +2,6 @@ package com.example.powerlifter_companion.ui.Components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -286,9 +285,6 @@ fun WorkoutDetailSection(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // RPE is picked from chips: a typed Float field re-formatted every
-                // keystroke ("8" became "8.0"), so values like 7.5 or 10 could
-                // not be entered. Tap a selected chip again to clear it.
                 Text(
                     text = "RPE",
                     color = Color.White,
@@ -297,28 +293,11 @@ fun WorkoutDetailSection(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    listOf(6f, 6.5f, 7f, 7.5f, 8f, 8.5f, 9f, 9.5f, 10f).forEach { value ->
-                        FilterChip(
-                            selected = rpe == value,
-                            onClick = { onRpeChange(if (rpe == value) null else value) },
-                            label = {
-                                Text(
-                                    if (value % 1f == 0f) value.toInt().toString()
-                                    else value.toString()
-                                )
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                labelColor = Color.White,
-                                selectedContainerColor = PrimaryRed,
-                                selectedLabelColor = Color.White
-                            )
-                        )
-                    }
-                }
+                // Tap a selected chip again to clear it.
+                RpeChips(
+                    selected = rpe,
+                    onSelect = { onRpeChange(if (rpe == it) null else it) }
+                )
 
                 Spacer(modifier = Modifier.height(12.dp))
 

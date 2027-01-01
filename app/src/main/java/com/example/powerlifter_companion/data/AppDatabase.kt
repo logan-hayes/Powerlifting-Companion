@@ -46,6 +46,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun postWorkoutDao(): PostWorkoutDao
     abstract fun exerciseLogDao(): ExerciseLogDao
     abstract fun bodyMetricLogDao(): BodyMetricLogDao
+    abstract fun analyticsDao(): AnalyticsDao
 
     companion object {
         @Volatile

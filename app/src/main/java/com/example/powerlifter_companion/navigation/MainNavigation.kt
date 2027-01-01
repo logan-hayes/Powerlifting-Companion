@@ -13,6 +13,7 @@ import com.example.powerlifter_companion.ui.blockUi
 import com.example.powerlifter_companion.ui.profileUi
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
+import com.example.powerlifter_companion.data.AnalyticsRepository
 import com.example.powerlifter_companion.data.AppDatabase
 import com.example.powerlifter_companion.data.LifterProfile
 import com.example.powerlifter_companion.data.TrainingRepository
@@ -21,6 +22,7 @@ import com.example.powerlifter_companion.ui.Components.topBarHome
 import com.example.powerlifter_companion.ui.PerformanceHeader
 import com.example.powerlifter_companion.ui.blockHeader
 import com.example.powerlifter_companion.ui.profileHeader
+import com.example.powerlifter_companion.viewmodel.AnalyticsViewModel
 import com.example.powerlifter_companion.viewmodel.ProfileViewModel
 import com.example.powerlifter_companion.viewmodel.TrainingViewModel
 
@@ -43,6 +45,9 @@ fun Scaffolding(profile: LifterProfile, profileViewModel: ProfileViewModel) {
                 exerciseLogDao = db.exerciseLogDao()
             )
         )
+    }
+    val analyticsViewModel: AnalyticsViewModel = viewModel {
+        AnalyticsViewModel(AnalyticsRepository(AppDatabase.getDatabase(context)))
     }
     val selectedIndex = remember { mutableStateOf(0) }
     Scaffold(
@@ -71,7 +76,7 @@ fun Scaffolding(profile: LifterProfile, profileViewModel: ProfileViewModel) {
                         selectedIndex.value = 2
                     }
                 )
-                1 -> PerformanceUi(profile)
+                1 -> PerformanceUi(profile, analyticsViewModel)
                 2 -> blockUi(trainingViewModel)
                 3 -> profileUi(profile, profileViewModel)
             }

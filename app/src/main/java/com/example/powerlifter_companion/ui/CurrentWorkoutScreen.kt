@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.powerlifter_companion.data.CompetitionLift
 import com.example.powerlifter_companion.data.ExerciseLogInput
 import com.example.powerlifter_companion.entities.Exercise
 import com.example.powerlifter_companion.entities.ExerciseDefinition
@@ -50,6 +51,8 @@ import com.example.powerlifter_companion.entities.ExerciseLog
 import com.example.powerlifter_companion.entities.ExerciseLogStatus
 import com.example.powerlifter_companion.entities.PostWorkout
 import com.example.powerlifter_companion.ui.Components.LocalWeightUnit
+import com.example.powerlifter_companion.ui.Components.RpeChips
+import com.example.powerlifter_companion.ui.Components.formatRpe
 import com.example.powerlifter_companion.ui.theme.BackgroundGray
 import com.example.powerlifter_companion.ui.theme.PrimaryRed
 import com.example.powerlifter_companion.util.WeightUnit
@@ -74,8 +77,13 @@ internal data class ExerciseEntryState(
  * silently replace them with the new plan.
  */
 internal fun ExerciseLog.toEntryState(planned: Exercise, unit: WeightUnit): ExerciseEntryState {
+    // A main lift can be As Planned with a different RPE, so there the logged RPE
+    // is kept in the form instead of being compared.
+    val asksForRpe = CompetitionLift.isMainLift(planned.exerciseDefinition)
+    val rpeIsKept = if (asksForRpe) actualRpe != null || planned.rpe == null
+        else actualRpe == planned.rpe
     val matchesPlan = actualSets == planned.sets && actualReps == planned.reps &&
-        actualWeight == planned.weight && actualRpe == planned.rpe
+        actualWeight == planned.weight && rpeIsKept
 
     return if (status == ExerciseLogStatus.MODIFIED ||
         (status == ExerciseLogStatus.COMPLETED_AS_PLANNED && !matchesPlan)
@@ -85,11 +93,14 @@ internal fun ExerciseLog.toEntryState(planned: Exercise, unit: WeightUnit): Exer
             actualSets = actualSets?.toString() ?: "",
             actualReps = actualReps?.toString() ?: "",
             actualWeight = actualWeight?.let(unit::format) ?: "",
-            actualRpe = actualRpe?.toString()?.removeSuffix(".0") ?: "",
+            actualRpe = actualRpe?.let(::formatRpe) ?: "",
             loggedWeightKg = actualWeight
         )
     } else {
-        ExerciseEntryState(status = status)
+        ExerciseEntryState(
+            status = status,
+            actualRpe = if (asksForRpe) actualRpe?.let(::formatRpe) ?: "" else ""
+        )
     }
 }
 
@@ -118,7 +129,11 @@ internal fun buildLogInput(
         actualSets = exercise.sets,
         actualReps = exercise.reps,
         actualWeight = exercise.weight,
-        actualRpe = exercise.rpe
+        // Main lifts ask how hard it really was, because their 1RM estimates
+        // depend on it. Other lifts just keep the planned RPE.
+        actualRpe = entry.actualRpe.toFloatOrNull()
+            ?.takeIf { CompetitionLift.isMainLift(exercise.exerciseDefinition) }
+            ?: exercise.rpe
     )
 
     ExerciseLogStatus.MODIFIED -> ExerciseLogInput(
@@ -232,7 +247,8 @@ fun CurrentWorkoutScreen(
                 plannedSets = exercise.sets?.toString() ?: "-",
                 plannedReps = exercise.reps.toString(),
                 plannedWeight = exercise.weight?.let(unit::formatWithLabel) ?: "-",
-                plannedRpe = exercise.rpe?.toString() ?: "-",
+                plannedRpe = exercise.rpe?.let(::formatRpe) ?: "-",
+                asksForRpe = CompetitionLift.isMainLift(exercise.exerciseDefinition),
                 entry = entry,
                 onEntryChange = { updated -> entryStates[exercise.exerciseID] = updated }
             )
@@ -353,6 +369,7 @@ private fun CurrentWorkoutExerciseCard(
     plannedReps: String,
     plannedWeight: String,
     plannedRpe: String,
+    asksForRpe: Boolean,
     entry: ExerciseEntryState,
     onEntryChange: (ExerciseEntryState) -> Unit
 ) {
@@ -403,6 +420,19 @@ private fun CurrentWorkoutExerciseCard(
                     selected = entry.status == ExerciseLogStatus.SKIPPED,
                     onClick = { onEntryChange(entry.copy(status = ExerciseLogStatus.SKIPPED)) },
                     modifier = Modifier.weight(1f)
+                )
+            }
+
+            if (entry.status == ExerciseLogStatus.COMPLETED_AS_PLANNED && asksForRpe) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = "How hard was it? (RPE)",
+                    color = Color.White,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                RpeChips(
+                    selected = entry.actualRpe.toFloatOrNull() ?: plannedRpe.toFloatOrNull(),
+                    onSelect = { onEntryChange(entry.copy(actualRpe = formatRpe(it))) }
                 )
             }
 

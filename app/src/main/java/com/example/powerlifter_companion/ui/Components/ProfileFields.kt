@@ -220,6 +220,7 @@ fun OneRepMaxField(
     var estimating by rememberSaveable { mutableStateOf(false) }
     var setWeightKg by rememberSaveable { mutableStateOf<Float?>(null) }
     var setReps by rememberSaveable { mutableStateOf<Int?>(null) }
+    var setRpe by rememberSaveable { mutableStateOf<Float?>(null) }
 
     Column {
         if (!estimating) {
@@ -236,7 +237,7 @@ fun OneRepMaxField(
                 valueKg = setWeightKg,
                 onValueChange = {
                     setWeightKg = it
-                    onValueChange(StrengthMath.estimateOneRepMax(it, setReps))
+                    onValueChange(StrengthMath.estimateOneRepMax(it, setReps, setRpe))
                 },
                 startLb = 135f,
                 startKg = 60f
@@ -249,7 +250,7 @@ fun OneRepMaxField(
                 value = setReps,
                 onValueChange = {
                     setReps = it
-                    onValueChange(StrengthMath.estimateOneRepMax(setWeightKg, it))
+                    onValueChange(StrengthMath.estimateOneRepMax(setWeightKg, it, setRpe))
                 },
                 step = 1,
                 min = 1,
@@ -257,9 +258,22 @@ fun OneRepMaxField(
                 fieldColors = darkFieldColors()
             )
 
+            Spacer(modifier = Modifier.height(8.dp))
+
+            FieldHint("How hard was it? RPE 10 is no reps left, 8 is two left.")
+            RpeChips(
+                selected = setRpe,
+                onSelect = {
+                    setRpe = it
+                    onValueChange(StrengthMath.estimateOneRepMax(setWeightKg, setReps, it))
+                }
+            )
+
             val reps = setReps
             if (reps != null && reps > StrengthMath.MAX_ESTIMATE_REPS) {
                 FieldHint("Use a set of ${StrengthMath.MAX_ESTIMATE_REPS} reps or fewer.")
+            } else if (reps == StrengthMath.MAX_ESTIMATE_REPS && setRpe == 6f) {
+                FieldHint("That set was too easy to estimate from. Use a harder one.")
             } else if (valueKg != null) {
                 FieldHint("Estimated 1RM: ${LocalWeightUnit.current.formatWithLabel(valueKg)}")
             }
@@ -274,7 +288,7 @@ fun OneRepMaxField(
                 estimating = !estimating
                 // Going into estimate mode, the old typed max no longer applies.
                 if (estimating) {
-                    onValueChange(StrengthMath.estimateOneRepMax(setWeightKg, setReps))
+                    onValueChange(StrengthMath.estimateOneRepMax(setWeightKg, setReps, setRpe))
                 }
             },
             colors = ButtonDefaults.textButtonColors(contentColor = Color.White)

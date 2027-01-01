@@ -1,5 +1,6 @@
 package com.example.powerlifter_companion.ui
 
+import com.example.powerlifter_companion.data.CompetitionLift
 import com.example.powerlifter_companion.data.ExerciseLogInput
 import com.example.powerlifter_companion.entities.Exercise
 import com.example.powerlifter_companion.entities.ExerciseLog
@@ -87,6 +88,23 @@ class BuildLogInputTest {
             ExerciseLogInput("ex", ExerciseLogStatus.MODIFIED, 5, 3, 90f, 8f),
             buildLogInput(planned, entry, WeightUnit.LB)
         )
+    }
+
+    @Test
+    fun mainLiftsCanBeAsPlannedWithADifferentRpe() {
+        val asPlanned = ExerciseLogStatus.COMPLETED_AS_PLANNED
+        val squat = planned.copy(exerciseDefinition = CompetitionLift.SQUAT.definitionId)
+        val harder = ExerciseLogInput("ex", asPlanned, 5, 3, 100f, 9.5f)
+
+        assertEquals(
+            harder,
+            buildLogInput(squat, ExerciseEntryState(actualRpe = "9.5"), WeightUnit.KG)
+        )
+        // Reopening and saving the log keeps it.
+        val reopened = savedLog(asPlanned, 5, 3, 100f, 9.5f).toEntryState(squat, WeightUnit.KG)
+        assertEquals(harder, buildLogInput(squat, reopened, WeightUnit.KG))
+        // Other lifts aren't asked, so an RPE left over in the form is ignored.
+        assertEquals(8f, log(ExerciseEntryState(actualRpe = "9.5")).actualRpe)
     }
 
     @Test

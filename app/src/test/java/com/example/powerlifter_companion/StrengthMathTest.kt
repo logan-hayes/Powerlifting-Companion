@@ -29,11 +29,22 @@ class StrengthMathTest {
     }
 
     @Test
-    fun epleyEstimate() {
-        assertEquals(262.5f, StrengthMath.estimateOneRepMax(225f, 5)!!, 0.01f)
-        assertEquals(225f, StrengthMath.estimateOneRepMax(225f, 1)!!, 0f)
-        assertNull(StrengthMath.estimateOneRepMax(225f, 11))
-        assertNull(StrengthMath.estimateOneRepMax(null, 5))
+    fun estimateFollowsRpeChart() {
+        assertEquals(286.3f, StrengthMath.estimateOneRepMax(225f, 5, 7f)!!, 0.1f)
+        assertEquals(400f, StrengthMath.estimateOneRepMax(400f, 1, 10f)!!, 0f)
+        // The last set the chart covers.
+        assertEquals(156.25f, StrengthMath.estimateOneRepMax(100f, 10, 6.5f)!!, 0.01f)
+        // Between 8 (81.1%) and 8.5 (82.4%).
+        assertEquals(0.8176f, StrengthMath.percentOfMax(5, 8.25f)!!, 0.0002f)
+    }
+
+    @Test
+    fun noEstimateOutsideTheChart() {
+        assertNull(StrengthMath.estimateOneRepMax(225f, 11, 9f))
+        assertNull(StrengthMath.estimateOneRepMax(225f, 10, 6f))
+        assertNull(StrengthMath.estimateOneRepMax(225f, 5, 5.5f))
+        assertNull(StrengthMath.estimateOneRepMax(225f, 5, null))
+        assertNull(StrengthMath.estimateOneRepMax(null, 5, 8f))
     }
 
     @Test

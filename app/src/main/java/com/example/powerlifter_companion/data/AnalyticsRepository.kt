@@ -1,0 +1,37 @@
+package com.example.powerlifter_companion.data
+
+import com.example.powerlifter_companion.entities.BodyMetricLog
+import com.example.powerlifter_companion.entities.BodyMetricType
+import com.example.powerlifter_companion.util.LOCAL_USER_ID
+import com.example.powerlifter_companion.util.StrengthTrends
+import com.example.powerlifter_companion.util.TrendPoint
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+
+/** Everything the strength trend shows for one lift, oldest first. */
+data class LiftTrend(
+    val weeklyBests: List<TrendPoint>,
+    val enteredMaxes: List<BodyMetricLog>
+)
+
+class AnalyticsRepository(private val db: AppDatabase) {
+
+    // Single local user until real accounts exist.
+    private val userId = LOCAL_USER_ID
+
+    fun observeStrengthTrends(): Flow<Map<CompetitionLift, LiftTrend>> = combine(
+        db.analyticsDao().getLoggedSets(userId, CompetitionLift.entries.map { it.definitionId }),
+        db.bodyMetricLogDao().getMetricHistory(userId, BodyMetricType.ESTIMATED_ONE_REP_MAX)
+    ) { sets, maxes ->
+        CompetitionLift.entries.associateWith { lift ->
+            LiftTrend(
+                weeklyBests = StrengthTrends.weeklyBests(
+                    sets.filter { it.definitionId == lift.definitionId }
+                ),
+                enteredMaxes = maxes.filter { it.exerciseDefinitionId == lift.definitionId }
+            )
+        }
+    }
+
+    suspend fun addSampleTraining() = SampleTraining.add(db, userId)
+}

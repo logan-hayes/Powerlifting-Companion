@@ -16,7 +16,12 @@ import kotlinx.coroutines.flow.combine
 enum class CompetitionLift(val label: String, val definitionId: String) {
     SQUAT("Squat", ExerciseSeedData.SQUAT_ID),
     BENCH("Bench press", ExerciseSeedData.BENCH_PRESS_ID),
-    DEADLIFT("Deadlift", ExerciseSeedData.DEADLIFT_ID)
+    DEADLIFT("Deadlift", ExerciseSeedData.DEADLIFT_ID);
+
+    companion object {
+        fun isMainLift(definitionId: String): Boolean =
+            entries.any { it.definitionId == definitionId }
+    }
 }
 
 /** Everything the app knows about the lifter. Weights are kilograms. */
