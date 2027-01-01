@@ -66,6 +66,8 @@ fun PerformanceHeader(){
 @Composable
 fun PerformanceUi(profile: LifterProfile, analyticsViewModel: AnalyticsViewModel){
     val strengthTrends by analyticsViewModel.strengthTrends.collectAsState()
+    val weeklyVolume by analyticsViewModel.weeklyVolume.collectAsState()
+    var showMuscleGroups by rememberSaveable { mutableStateOf(false) }
     var showStrengthTrends by rememberSaveable { mutableStateOf(false) }
 
     if (showStrengthTrends) {
@@ -73,6 +75,14 @@ fun PerformanceUi(profile: LifterProfile, analyticsViewModel: AnalyticsViewModel
             trends = strengthTrends,
             onBackClick = { showStrengthTrends = false },
             onAddSampleTraining = { analyticsViewModel.addSampleTraining() }
+        )
+        return
+    }
+
+    if (showMuscleGroups) {
+        MuscleVolumeScreen(
+            weeks = weeklyVolume,
+            onBackClick = { showMuscleGroups = false }
         )
         return
     }
@@ -117,6 +127,11 @@ fun PerformanceUi(profile: LifterProfile, analyticsViewModel: AnalyticsViewModel
         Spacer(modifier = Modifier.height(16.dp))
         ProjectedMaxCard(strengthTrends)
         Spacer(modifier = Modifier.height(16.dp))
+        VolumeCard(
+            weeks = weeklyVolume,
+            onOpenMuscleGroups = { showMuscleGroups = true }
+        )
+        Spacer(modifier = Modifier.height(16.dp))
 
         StrengthSummaryCard(
             modifier = Modifier.fillMaxWidth(),
@@ -126,22 +141,11 @@ fun PerformanceUi(profile: LifterProfile, analyticsViewModel: AnalyticsViewModel
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        Row(
+        StrengthSummaryCard(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(48.dp)
-        ){
-            StrengthSummaryCard(
-                modifier = Modifier.weight(1f),
-                title = "Volume Trends",
-                value = "placeholder"
-            )
-
-            StrengthSummaryCard(
-                modifier = Modifier.weight(1f),
-                title = "Training Compliance",
-                value = "1%"
-            )
-        }
+            title = "Training Compliance",
+            value = "1%"
+        )
 
         Spacer(modifier = Modifier.height(16.dp))
 

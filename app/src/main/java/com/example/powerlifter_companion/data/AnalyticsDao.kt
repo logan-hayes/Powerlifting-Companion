@@ -2,6 +2,7 @@ package com.example.powerlifter_companion.data
 
 import androidx.room.Dao
 import androidx.room.Query
+import com.example.powerlifter_companion.entities.MuscleGroup
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -18,6 +19,24 @@ data class LoggedSet(
     val reps: Int,
     val weightKg: Float,
     val rpe: Float
+)
+
+/** One exercise as it was really done, for volume. Weight is kilograms, null if none was entered. */
+data class LoggedWork(
+    val muscleGroup: MuscleGroup?,
+    val blockName: String,
+    val weekNumber: Int,
+    val weekOf: Long,
+    val sets: Int,
+    val reps: Int,
+    val weightKg: Float?
+)
+
+/** How many of a block week's workouts have been logged. */
+data class WeekProgress(
+    val weekOf: Long,
+    val planned: Int,
+    val logged: Int
 )
 
 /** Read-only queries behind the Performance tab. */
@@ -51,4 +70,47 @@ interface AnalyticsDao {
         """
     )
     fun getLoggedSets(userId: String, definitionIds: List<String>): Flow<List<LoggedSet>>
+
+    // Every exercise, not just the main lifts, and no RPE needed.
+    @Query(
+        """
+        SELECT exercise_definition.muscleGroup AS muscleGroup,
+            training_block.blockName AS blockName,
+            training_week.week_number AS weekNumber,
+            training_block.start_date + (training_week.week_number - 1) * 604800000 AS weekOf,
+            exercise_log.actualSets AS sets,
+            exercise_log.actualReps AS reps,
+            exercise_log.actualWeight AS weightKg
+        FROM exercise_log
+        INNER JOIN post_workout ON exercise_log.post_workout_id = post_workout.post_workout_id
+        INNER JOIN exercise ON exercise_log.exercise_id = exercise.exerciseID
+        LEFT JOIN exercise_definition
+            ON exercise.exercise_definition = exercise_definition.exerciseDefinitionID
+        INNER JOIN workout ON post_workout.workout_id = workout.workout_id
+        INNER JOIN training_week ON workout.training_week_id = training_week.training_week_id
+        INNER JOIN training_block ON training_week.block_id = training_block.block_id
+        WHERE post_workout.user_id = :userId
+            AND exercise_log.deleted_at IS NULL
+            AND post_workout.deleted_at IS NULL
+            AND exercise_log.actualSets IS NOT NULL
+            AND exercise_log.actualReps IS NOT NULL
+        """
+    )
+    fun getLoggedWork(userId: String): Flow<List<LoggedWork>>
+
+    @Query(
+        """
+        SELECT training_block.start_date + (training_week.week_number - 1) * 604800000 AS weekOf,
+            COUNT(workout.workout_id) AS planned,
+            COUNT(post_workout.post_workout_id) AS logged
+        FROM workout
+        INNER JOIN training_week ON workout.training_week_id = training_week.training_week_id
+        INNER JOIN training_block ON training_week.block_id = training_block.block_id
+        LEFT JOIN post_workout ON post_workout.workout_id = workout.workout_id
+            AND post_workout.deleted_at IS NULL
+        WHERE training_block.user_id = :userId AND workout.deleted_at IS NULL
+        GROUP BY training_week.training_week_id
+        """
+    )
+    fun getWeekProgress(userId: String): Flow<List<WeekProgress>>
 }

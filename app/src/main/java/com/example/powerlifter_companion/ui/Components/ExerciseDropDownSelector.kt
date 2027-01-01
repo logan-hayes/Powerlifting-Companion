@@ -31,7 +31,7 @@ import com.example.powerlifter_companion.entities.ExerciseDefinition
 import com.example.powerlifter_companion.ui.theme.PrimaryRed
 
 // "COMPETITION_VARIATION" -> "Competition Variation"
-private fun String.prettyEnumName(): String =
+internal fun String.prettyEnumName(): String =
     lowercase().split('_').joinToString(" ") { word ->
         word.replaceFirstChar { it.uppercase() }
     }

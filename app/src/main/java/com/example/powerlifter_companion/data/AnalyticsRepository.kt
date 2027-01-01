@@ -5,6 +5,8 @@ import com.example.powerlifter_companion.entities.BodyMetricType
 import com.example.powerlifter_companion.util.LOCAL_USER_ID
 import com.example.powerlifter_companion.util.StrengthTrends
 import com.example.powerlifter_companion.util.TrendPoint
+import com.example.powerlifter_companion.util.VolumeTrends
+import com.example.powerlifter_companion.util.WeekVolume
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 
@@ -32,6 +34,11 @@ class AnalyticsRepository(private val db: AppDatabase) {
             )
         }
     }
+
+    fun observeWeeklyVolume(): Flow<List<WeekVolume>> = combine(
+        db.analyticsDao().getLoggedWork(userId),
+        db.analyticsDao().getWeekProgress(userId)
+    ) { work, progress -> VolumeTrends.weekly(work, progress) }
 
     suspend fun addSampleTraining() = SampleTraining.add(db, userId)
 }

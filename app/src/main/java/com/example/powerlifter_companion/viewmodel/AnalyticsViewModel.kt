@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.powerlifter_companion.data.AnalyticsRepository
 import com.example.powerlifter_companion.data.CompetitionLift
 import com.example.powerlifter_companion.data.LiftTrend
+import com.example.powerlifter_companion.util.WeekVolume
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -21,6 +22,13 @@ class AnalyticsViewModel(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyMap()
+        )
+
+    val weeklyVolume: StateFlow<List<WeekVolume>> =
+        analyticsRepository.observeWeeklyVolume().stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
         )
 
     fun addSampleTraining() {
