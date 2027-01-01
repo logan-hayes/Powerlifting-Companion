@@ -2,6 +2,8 @@ package com.example.powerlifter_companion.data
 
 import com.example.powerlifter_companion.entities.BodyMetricLog
 import com.example.powerlifter_companion.entities.BodyMetricType
+import com.example.powerlifter_companion.util.BlockCompliance
+import com.example.powerlifter_companion.util.Compliance
 import com.example.powerlifter_companion.util.LOCAL_USER_ID
 import com.example.powerlifter_companion.util.StrengthTrends
 import com.example.powerlifter_companion.util.TrendPoint
@@ -9,6 +11,7 @@ import com.example.powerlifter_companion.util.VolumeTrends
 import com.example.powerlifter_companion.util.WeekVolume
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 
 /** Everything the strength trend shows for one lift, oldest first. */
 data class LiftTrend(
@@ -39,6 +42,9 @@ class AnalyticsRepository(private val db: AppDatabase) {
         db.analyticsDao().getLoggedWork(userId),
         db.analyticsDao().getWeekProgress(userId)
     ) { work, progress -> VolumeTrends.weekly(work, progress) }
+
+    fun observeCompliance(): Flow<BlockCompliance?> =
+        db.analyticsDao().getPlannedExercises(userId).map(Compliance::forCurrentBlock)
 
     suspend fun addSampleTraining() = SampleTraining.add(db, userId)
 }

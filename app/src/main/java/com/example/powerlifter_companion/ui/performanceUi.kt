@@ -66,6 +66,7 @@ fun PerformanceHeader(){
 @Composable
 fun PerformanceUi(profile: LifterProfile, analyticsViewModel: AnalyticsViewModel){
     val strengthTrends by analyticsViewModel.strengthTrends.collectAsState()
+    val compliance by analyticsViewModel.compliance.collectAsState()
     val weeklyVolume by analyticsViewModel.weeklyVolume.collectAsState()
     var showMuscleGroups by rememberSaveable { mutableStateOf(false) }
     var showStrengthTrends by rememberSaveable { mutableStateOf(false) }
@@ -141,11 +142,7 @@ fun PerformanceUi(profile: LifterProfile, analyticsViewModel: AnalyticsViewModel
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        StrengthSummaryCard(
-            modifier = Modifier.fillMaxWidth(),
-            title = "Training Compliance",
-            value = "1%"
-        )
+        ComplianceCard(compliance)
 
         Spacer(modifier = Modifier.height(16.dp))
 

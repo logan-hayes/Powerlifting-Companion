@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.powerlifter_companion.data.AnalyticsRepository
 import com.example.powerlifter_companion.data.CompetitionLift
 import com.example.powerlifter_companion.data.LiftTrend
+import com.example.powerlifter_companion.util.BlockCompliance
 import com.example.powerlifter_companion.util.WeekVolume
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -29,6 +30,14 @@ class AnalyticsViewModel(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
+        )
+
+    /** Null until something is logged. */
+    val compliance: StateFlow<BlockCompliance?> =
+        analyticsRepository.observeCompliance().stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = null
         )
 
     fun addSampleTraining() {
