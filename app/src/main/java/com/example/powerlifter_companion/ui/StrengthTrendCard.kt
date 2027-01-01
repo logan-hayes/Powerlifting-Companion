@@ -88,7 +88,16 @@ fun StrengthTrendCard(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            if (lines.isEmpty()) {
+            val weeks = lines.maxOfOrNull { it.points.size } ?: 0
+            if (weeks == 1) {
+                Text(
+                    text = "One week logged in this range. The graph starts with your " +
+                        "second week. If these workouts were on different dates, change " +
+                        "them with Edit Log.",
+                    color = Color.White.copy(alpha = 0.8f),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            } else if (lines.isEmpty()) {
                 Text(
                     text = "No sets to show here yet. Log a squat, bench press or deadlift " +
                         "with a weight and an RPE to start your trend.",

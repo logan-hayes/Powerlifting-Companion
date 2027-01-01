@@ -506,13 +506,15 @@ class TrainingViewModel(
     fun completeWorkout(
         workoutId: String,
         exerciseLogs: List<ExerciseLogInput>,
-        overallStatus: ExerciseLogStatus
+        overallStatus: ExerciseLogStatus,
+        completedAt: Long
     ) {
         viewModelScope.launch {
             trainingRepository.recordWorkoutCompletion(
                 workoutId = workoutId,
                 exerciseLogs = exerciseLogs,
-                overallStatus = overallStatus
+                overallStatus = overallStatus,
+                completedAt = completedAt
             )
         }
     }

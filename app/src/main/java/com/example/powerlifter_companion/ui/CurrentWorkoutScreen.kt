@@ -52,7 +52,9 @@ import com.example.powerlifter_companion.entities.ExerciseLogStatus
 import com.example.powerlifter_companion.entities.PostWorkout
 import com.example.powerlifter_companion.ui.Components.LocalWeightUnit
 import com.example.powerlifter_companion.ui.Components.RpeChips
+import com.example.powerlifter_companion.ui.Components.WorkoutDateField
 import com.example.powerlifter_companion.ui.Components.formatRpe
+import com.example.powerlifter_companion.ui.Components.fullDate
 import com.example.powerlifter_companion.ui.theme.BackgroundGray
 import com.example.powerlifter_companion.ui.theme.PrimaryRed
 import com.example.powerlifter_companion.util.WeightUnit
@@ -162,7 +164,11 @@ fun CurrentWorkoutScreen(
     exerciseDefinitions: List<ExerciseDefinition>,
     existingLog: TrainingViewModel.LoggedWorkout?,
     onBackClick: () -> Unit,
-    onCompleteWorkout: (List<ExerciseLogInput>, ExerciseLogStatus) -> Unit
+    onCompleteWorkout: (
+        logs: List<ExerciseLogInput>,
+        overallStatus: ExerciseLogStatus,
+        completedAt: Long
+    ) -> Unit
 ) {
     val gradient = Brush.verticalGradient(
         colors = listOf(BackgroundGray, PrimaryRed)
@@ -176,6 +182,10 @@ fun CurrentWorkoutScreen(
     // already-logged workout shows the summary again by default.
     var isEditing by remember(existingPostWorkout == null) { mutableStateOf(existingPostWorkout == null) }
     val entryStates = remember { mutableStateMapOf<String, ExerciseEntryState>() }
+    // When the workout was done: today for a new log, or the date already saved.
+    var completedAt by remember(existingPostWorkout?.postWorkoutId) {
+        mutableStateOf(existingPostWorkout?.completedTimeStamp ?: System.currentTimeMillis())
+    }
     // Used only when the workout has no exercises to log individually —
     // otherwise there'd be nothing to pick from and "Complete Workout" would
     // silently default to As Planned (what it did before this was added).
@@ -234,6 +244,10 @@ fun CurrentWorkoutScreen(
             )
             Spacer(modifier = Modifier.height(12.dp))
         }
+
+        WorkoutDateField(time = completedAt, onTimeChange = { completedAt = it })
+
+        Spacer(modifier = Modifier.height(12.dp))
 
         exercises.forEach { exercise ->
             val exerciseName = exerciseDefinitions
@@ -303,7 +317,7 @@ fun CurrentWorkoutScreen(
                     logs.all { it.status == ExerciseLogStatus.COMPLETED_AS_PLANNED } -> ExerciseLogStatus.COMPLETED_AS_PLANNED
                     else -> ExerciseLogStatus.MODIFIED
                 }
-                onCompleteWorkout(logs, overallStatus)
+                onCompleteWorkout(logs, overallStatus, completedAt)
             },
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp),
@@ -349,6 +363,14 @@ private fun CompletedBanner(
                     fontWeight = FontWeight.Bold
                 )
             }
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Text(
+                text = fullDate(postWorkout.completedTimeStamp),
+                color = Color.White.copy(alpha = 0.8f),
+                style = MaterialTheme.typography.bodyMedium
+            )
 
             Spacer(modifier = Modifier.height(16.dp))
 

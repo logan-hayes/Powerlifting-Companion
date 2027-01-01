@@ -167,9 +167,11 @@ fun blockUi(
                             isViewingCurrentWorkout = false
                             trainingViewModel.clearSelectedWorkout()
                         },
-                        onCompleteWorkout = { logs, overallStatus ->
+                        onCompleteWorkout = { logs, overallStatus, completedAt ->
                             selectedWorkout?.let { workout ->
-                                trainingViewModel.completeWorkout(workout.workoutId, logs, overallStatus)
+                                trainingViewModel.completeWorkout(
+                                    workout.workoutId, logs, overallStatus, completedAt
+                                )
                             }
                             isViewingCurrentWorkout = false
                             trainingViewModel.clearSelectedWorkout()
